@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.npm-cache/
+.DS_Store
+*.log
+apikey.txt
+.env
+.env.*
+!.env.example
+scripts/data/.api-cache/
+scripts/data/dev/
+
+# Material de terceiros usado só como referência; não faz parte do jogo
+sounds/
+reference/

@@ -1,0 +1,431 @@
+{
+  "season": 2025,
+  "refs": {
+    "patch": "https://github.com/Brasfoot-Next/database/tree/0e8cd437110adfa79252732a0e6f2f300dab6ac0/clubs/bra",
+    "edition": "https://www.rsssf.org/tablesb/braz2025.html",
+    "results": "https://github.com/openfootball/south-america/tree/87c56de7a684f1de9e907e22ea09e990284a3e93/brazil",
+    "dataLicense": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "resultsLicense": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "goals": {
+    "homeGoals": 1.5263,
+    "awayGoals": 0.9974,
+    "included": [
+      "A"
+    ],
+    "byDivision": {
+      "A": {
+        "fixtures": 380,
+        "matches": 380,
+        "home": 580,
+        "away": 379
+      },
+      "B": {
+        "fixtures": 380,
+        "matches": 57,
+        "home": 73,
+        "away": 43
+      }
+    }
+  },
+  "model": "AppFoot v1",
+  "note": "Edição histórica dos clubes; registros de elenco e idades do patch, sem garantia de vínculo em 2025. ID bf:<clube>:<linha CSV>, incluindo cabeçalho. Todas as notas são estimativas.",
+  "images": "Monogramas e silhueta AppFoot; não oficiais.",
+  "clubs": {
+    "flamengo": {
+      "upstream": "clubs/bra/flamengo/",
+      "localName": "Flamengo",
+      "state": "RJ",
+      "level": 21,
+      "communityPlayers": 27,
+      "gaps": [],
+      "simulated": []
+    },
+    "palmeiras": {
+      "upstream": "clubs/bra/palmeiras/",
+      "localName": "Palmeiras",
+      "state": "SP",
+      "level": 21,
+      "communityPlayers": 25,
+      "gaps": [],
+      "simulated": []
+    },
+    "cruzeiro": {
+      "upstream": "clubs/bra/cruzeiro/",
+      "localName": "Cruzeiro",
+      "state": "MG",
+      "level": 20,
+      "communityPlayers": 36,
+      "gaps": [],
+      "simulated": []
+    },
+    "mirassol": {
+      "upstream": "clubs/bra/mirassol/",
+      "localName": "Mirassol",
+      "state": "SP",
+      "level": 15,
+      "communityPlayers": 32,
+      "gaps": [],
+      "simulated": []
+    },
+    "fluminense": {
+      "upstream": "clubs/bra/fluminense/",
+      "localName": "Fluminense",
+      "state": "RJ",
+      "level": 19,
+      "communityPlayers": 30,
+      "gaps": [],
+      "simulated": []
+    },
+    "botafogo": {
+      "upstream": "clubs/bra/botafogo/",
+      "localName": "Botafogo",
+      "state": "RJ",
+      "level": 14,
+      "communityPlayers": 31,
+      "gaps": [],
+      "simulated": []
+    },
+    "bahia": {
+      "upstream": "clubs/bra/bahia/",
+      "localName": "Bahia",
+      "state": "BA",
+      "level": 19,
+      "communityPlayers": 29,
+      "gaps": [],
+      "simulated": []
+    },
+    "sao-paulo": {
+      "upstream": "clubs/bra/sao-paulo/",
+      "localName": "São Paulo",
+      "state": "SP",
+      "level": 18,
+      "communityPlayers": 38,
+      "gaps": [],
+      "simulated": []
+    },
+    "gremio": {
+      "upstream": "clubs/bra/gremio/",
+      "localName": "Grêmio",
+      "state": "RS",
+      "level": 19,
+      "communityPlayers": 34,
+      "gaps": [],
+      "simulated": []
+    },
+    "bragantino": {
+      "upstream": "clubs/bra/bragantino/",
+      "localName": "Bragantino",
+      "state": "SP",
+      "level": 18,
+      "communityPlayers": 32,
+      "gaps": [],
+      "simulated": []
+    },
+    "atletico-mineiro": {
+      "upstream": "clubs/bra/atletico-mineiro/",
+      "localName": "Atlético Mineiro",
+      "state": "MG",
+      "level": 18,
+      "communityPlayers": 32,
+      "gaps": [],
+      "simulated": []
+    },
+    "santos": {
+      "upstream": "clubs/bra/santos/",
+      "localName": "Santos",
+      "state": "SP",
+      "level": 19,
+      "communityPlayers": 36,
+      "gaps": [],
+      "simulated": []
+    },
+    "corinthians": {
+      "upstream": "clubs/bra/corinthians/",
+      "localName": "Corinthians",
+      "state": "SP",
+      "level": 20,
+      "communityPlayers": 32,
+      "gaps": [],
+      "simulated": []
+    },
+    "vasco": {
+      "upstream": "clubs/bra/vasco/",
+      "localName": "Vasco",
+      "state": "RJ",
+      "level": 19,
+      "communityPlayers": 31,
+      "gaps": [],
+      "simulated": []
+    },
+    "vitoria": {
+      "upstream": "clubs/bra/vitoria/",
+      "localName": "Vitória",
+      "state": "BA",
+      "level": 16,
+      "communityPlayers": 36,
+      "gaps": [],
+      "simulated": []
+    },
+    "internacional": {
+      "upstream": "clubs/bra/internacional/",
+      "localName": "Internacional",
+      "state": "RS",
+      "level": 14,
+      "communityPlayers": 25,
+      "gaps": [],
+      "simulated": []
+    },
+    "ceara": {
+      "upstream": "clubs/bra/ceara/",
+      "localName": "Ceará",
+      "state": "CE",
+      "level": 14,
+      "communityPlayers": 29,
+      "gaps": [],
+      "simulated": []
+    },
+    "fortaleza": {
+      "upstream": "clubs/bra/fortaleza/",
+      "localName": "Fortaleza",
+      "state": "CE",
+      "level": 15,
+      "communityPlayers": 34,
+      "gaps": [],
+      "simulated": []
+    },
+    "juventude": {
+      "upstream": "clubs/bra/juventude/",
+      "localName": "Juventude",
+      "state": "RS",
+      "level": 15,
+      "communityPlayers": 34,
+      "gaps": [],
+      "simulated": []
+    },
+    "sport": {
+      "upstream": "clubs/bra/sport/",
+      "localName": "Sport",
+      "state": "PE",
+      "level": 14,
+      "communityPlayers": 26,
+      "gaps": [],
+      "simulated": []
+    },
+    "coritiba": {
+      "upstream": "clubs/bra/coritiba/",
+      "localName": "Coritiba",
+      "state": "PR",
+      "level": 16,
+      "communityPlayers": 33,
+      "gaps": [],
+      "simulated": []
+    },
+    "athletico-paranaense": {
+      "upstream": "clubs/bra/athletico-paranaense/",
+      "localName": "Athletico Paranaense",
+      "state": "PR",
+      "level": 18,
+      "communityPlayers": 31,
+      "gaps": [],
+      "simulated": []
+    },
+    "chapecoense": {
+      "upstream": "clubs/bra/chapecoense/",
+      "localName": "Chapecoense",
+      "state": "SC",
+      "level": 14,
+      "communityPlayers": 31,
+      "gaps": [],
+      "simulated": []
+    },
+    "remo": {
+      "upstream": "clubs/bra/remo/",
+      "localName": "Remo",
+      "state": "PA",
+      "level": 14,
+      "communityPlayers": 29,
+      "gaps": [],
+      "simulated": []
+    },
+    "criciuma": {
+      "upstream": "clubs/bra/criciuma/",
+      "localName": "Criciúma",
+      "state": "SC",
+      "level": 12,
+      "communityPlayers": 31,
+      "gaps": [],
+      "simulated": []
+    },
+    "goias": {
+      "upstream": "clubs/bra/goias/",
+      "localName": "Goiás",
+      "state": "GO",
+      "level": 13,
+      "communityPlayers": 30,
+      "gaps": [],
+      "simulated": []
+    },
+    "novorizontino": {
+      "upstream": "clubs/bra/novorizontino/",
+      "localName": "Novorizontino",
+      "state": "SP",
+      "level": 15,
+      "communityPlayers": 36,
+      "gaps": [],
+      "simulated": []
+    },
+    "crb": {
+      "upstream": "clubs/bra/crb/",
+      "localName": "CRB",
+      "state": "AL",
+      "level": 12,
+      "communityPlayers": 34,
+      "gaps": [],
+      "simulated": []
+    },
+    "avai": {
+      "upstream": "clubs/bra/avai/",
+      "localName": "Avaí",
+      "state": "SC",
+      "level": 10,
+      "communityPlayers": 33,
+      "gaps": [],
+      "simulated": []
+    },
+    "cuiaba": {
+      "upstream": "clubs/bra/cuiaba/",
+      "localName": "Cuiabá",
+      "state": "MT",
+      "level": 12,
+      "communityPlayers": 29,
+      "gaps": [],
+      "simulated": []
+    },
+    "atletico-goianiense": {
+      "upstream": "clubs/bra/atletico-goianiense/",
+      "localName": "Atlético Goianiense",
+      "state": "GO",
+      "level": 12,
+      "communityPlayers": 39,
+      "gaps": [],
+      "simulated": []
+    },
+    "operario-pr": {
+      "upstream": "clubs/bra/operario-pr/",
+      "localName": "Operário-PR",
+      "state": "PR",
+      "level": 12,
+      "communityPlayers": 30,
+      "gaps": [],
+      "simulated": []
+    },
+    "vila-nova": {
+      "upstream": "clubs/bra/vila-nova/",
+      "localName": "Vila Nova",
+      "state": "GO",
+      "level": 15,
+      "communityPlayers": 30,
+      "gaps": [],
+      "simulated": []
+    },
+    "america-mineiro": {
+      "upstream": "clubs/bra/america-mineiro/",
+      "localName": "América Mineiro",
+      "state": "MG",
+      "level": 10,
+      "communityPlayers": 30,
+      "gaps": [],
+      "simulated": []
+    },
+    "athletic": {
+      "upstream": "clubs/bra/athletic/",
+      "localName": "Athletic",
+      "state": "MG",
+      "level": 11,
+      "communityPlayers": 32,
+      "gaps": [],
+      "simulated": []
+    },
+    "botafogo-sp": {
+      "upstream": "clubs/bra/botafogo-sp/",
+      "localName": "Botafogo-SP",
+      "state": "SP",
+      "level": 11,
+      "communityPlayers": 26,
+      "gaps": [],
+      "simulated": []
+    },
+    "ferroviaria": {
+      "upstream": "clubs/bra/ferroviaria/",
+      "localName": "Ferroviária",
+      "state": "SP",
+      "level": 11,
+      "communityPlayers": 34,
+      "gaps": [],
+      "simulated": []
+    },
+    "amazonas": {
+      "upstream": "clubs/bra/amazonas/",
+      "localName": "Amazonas",
+      "state": "AM",
+      "level": 9,
+      "communityPlayers": 36,
+      "gaps": [],
+      "simulated": []
+    },
+    "volta-redonda": {
+      "upstream": "clubs/bra/volta-redonda/",
+      "localName": "Volta Redonda",
+      "state": "RJ",
+      "level": 9,
+      "communityPlayers": 26,
+      "gaps": [],
+      "simulated": []
+    },
+    "paysandu": {
+      "upstream": "clubs/bra/paysandu/",
+      "localName": "Paysandu",
+      "state": "PA",
+      "level": 9,
+      "communityPlayers": 16,
+      "gaps": [
+        {
+          "row": 18,
+          "reason": "nome ou posição sem identificação"
+        },
+        {
+          "row": 19,
+          "reason": "nome ou posição sem identificação"
+        },
+        {
+          "row": 20,
+          "reason": "nome ou posição sem identificação"
+        },
+        {
+          "row": 21,
+          "reason": "nome ou posição sem identificação"
+        },
+        {
+          "row": 22,
+          "reason": "nome ou posição sem identificação"
+        },
+        {
+          "row": 23,
+          "reason": "nome ou posição sem identificação"
+        }
+      ],
+      "simulated": [
+        "sim:paysandu:MF:1",
+        "sim:paysandu:FW:1"
+      ]
+    }
+  },
+  "coverage": {
+    "clubs": 40,
+    "total": 1247,
+    "fromSources": 1245,
+    "simulated": 2
+  },
+  "snapshotSha256": "d6e5c47104148205037e7ab84f5f074caf4b086218a9c01e7b96d55aa95f9452"
+}

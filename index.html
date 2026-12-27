@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111412">
+  <meta name="description" content="Comande um clube no Brasileirão: escale os titulares, dispute a rodada e construa sua carreira no AppFoot.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AppFoot">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon.png">
+  <title>AppFoot · Central do técnico</title>
+  <style>
+    html,body{margin:0;background:#111412;color:#f3f5eb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif} .opening{max-width:34rem;margin:15vh auto;padding:2rem;line-height:1.5} .opening small{color:#c4fa40;letter-spacing:.16em} .opening h1{line-height:1.1} .opening button{background:#c4fa40;color:#101410;border:0;font:inherit;font-weight:700;border-radius:.75rem;padding:.75rem 1rem;margin:.4rem .6rem .4rem 0;cursor:pointer}
+    @media (hover: none) and (pointer: coarse) {
+      /* Permite rolagem, inclusive nas tabelas, mas não zoom por toque duplo ou pinça. */
+      html, body, .table-scroll, dialog { touch-action: pan-x pan-y; }
+      /* Campos menores que 16px provocam ampliação automática ao focar no iPhone. */
+      #app :is(input, select, textarea) { font-size: max(16px, 1rem); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"><section class="opening" role="status"><small>APPFOOT / BRASIL</small><h1>Abrindo o vestiário…</h1><p>Carregando os clubes e a sua carreira.</p><noscript>Ative o JavaScript para jogar.</noscript></section></div>
+  <aside id="mobile-link" aria-label="Conectar outro aparelho" hidden>
+    <button type="button" data-show-qr aria-haspopup="dialog" aria-controls="mobile-qr">QR Code para celular</button>
+    <dialog id="mobile-qr" aria-labelledby="qr-title">
+      <h2 id="qr-title">Conectar celular</h2>
+      <p>Aponte a câmera do celular para o QR Code. Se o jogo estiver rodando no Mac, use a mesma rede Wi-Fi.</p>
+      <img data-qr-image alt="QR Code de acesso à sua biblioteca do AppFoot" hidden>
+      <p data-qr-status role="status" aria-live="polite"></p>
+      <small>Quem escanear poderá abrir e alterar seus saves. Mostre o QR Code apenas ao aparelho que você quer conectar.</small>
+      <div><button type="button" data-new-qr hidden>Gerar novo QR Code</button><button type="button" data-close-qr autofocus>Fechar</button></div>
+    </dialog>
+  </aside>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

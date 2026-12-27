@@ -1,0 +1,36 @@
+/* Biblioteca e controles de biblioteca no cabeçalho da carreira em nuvem. */
+.af-library { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+.af-library :is(.mast, main) { max-width: 1120px; }
+.af-library .mast, .af-cloud-mast, .af-cloud-tools { gap: 12px; flex-wrap: wrap; }
+.af-library .brand { align-self: center; }
+.af-cloud-mast { padding-block: max(10px, env(safe-area-inset-top)) 10px; }
+.af-cloud-tools { display: flex; align-items: center; margin-left: auto; }
+.af-save-name { font-weight: 700; }
+.af-cloud-tools, .af-save-name, .af-library :is(.af-slots strong, [data-record] h3), .af-cloud-tools appfoot-sync { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.af-cloud-tools appfoot-sync, .af-library appfoot-sync { font-size: 13px; color: var(--muted); }
+.af-library [data-controls] { display: grid; gap: 18px; }
+.af-library label { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.af-library input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #566055; border-radius: 8px; background: var(--well); color: var(--ink); font: inherit; font-size: 16px; }
+.af-library .af-lib-form { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.af-lib-form label { flex: 1 1 155px; }
+.af-lib-form[data-form="archive"] label:first-child { flex-grow: 3; }
+.af-library [data-issued] { margin-top: 15px; }
+.af-library [data-code], .af-library [data-join] { font-family: var(--mono); }
+.af-lib-message, .af-lib-error { color: var(--muted); font-size: 14px; }
+.af-lib-error { color: var(--warning); }
+.af-lib-error:empty, .af-lib-message:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.af-slots li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.af-slots .fine { margin-top: 4px; }
+.af-slot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.af-confirm { flex: 1 1 100%; display: grid; gap: 10px; padding: 12px; border: 1px solid #856662; border-radius: 10px; background: #322728; }
+.af-confirm p { margin: 0; color: #ffd0c5; font-size: 14px; overflow-wrap: anywhere; }
+.af-library [data-record]:not(:empty) { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 10px; }
+.af-library [data-record] label { margin-block: 12px; }
+.af-library [data-record] details { padding-bottom: 6px; }
+.af-library [data-record] .fine { margin-block: 10px; }
+.af-library [data-report] h4 { margin-block: 12px 6px; }
+.af-library [data-report] th:first-child { text-align: left; }
+@media (max-width: 760px) {
+  .af-cloud-mast .af-cloud-tools { order: 1; width: 100%; margin: 0; }
+  .af-cloud-tools .btn { margin-left: auto; }
+}

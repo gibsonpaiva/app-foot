@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PIP-TESTE">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111412">
+<title>PIP-TESTE · AppFoot</title>
+<style>
+  html,body{margin:0;background:#111412;color:#f3f5eb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  main{max-width:34rem;margin:0 auto;padding:max(1rem,env(safe-area-inset-top)) 1rem 3rem}
+  h1{font-size:1.3rem;margin:.4rem 0}
+  small{color:#c4fa40;letter-spacing:.14em}
+  p{line-height:1.45;color:#cfd4c4}
+  canvas,video{width:100%;border-radius:.8rem;background:#000;display:block}
+  video{margin-top:.6rem;opacity:.9}
+  button{background:#c4fa40;color:#101410;border:0;font:inherit;font-weight:700;border-radius:.75rem;padding:.8rem 1rem;margin:.6rem .5rem .2rem 0}
+  button.alt{background:#2a312b;color:#f3f5eb}
+  pre{white-space:pre-wrap;word-break:break-word;background:#1a1f1b;border-radius:.8rem;padding:.8rem;font-size:.78rem;line-height:1.4;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<main>
+  <small>APPFOOT / PIP-TESTE</small>
+  <h1>Teste de janela flutuante (PiP)</h1>
+  <p>Toque em <b>Abrir PiP</b>, saia para a tela inicial e veja se a janelinha continua com o cronômetro correndo. Depois volte aqui e leia o relatório.</p>
+  <canvas id="tela" width="640" height="360"></canvas>
+  <video id="video" muted playsinline autoplay></video>
+  <button id="abrir">Abrir PiP</button>
+  <button id="fechar" class="alt">Fechar PiP</button>
+  <button id="limpar" class="alt">Limpar relatório</button>
+  <pre id="log"></pre>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('tela'), ctx = canvas.getContext('2d'), video = $('video'), logEl = $('log');
+const t0 = performance.now();
+let ticks = 0, rafs = 0, hiddenAt = null, hiddenTicks = 0, hiddenRafs = 0;
+
+function log(text) {
+  const s = ((performance.now() - t0) / 1000).toFixed(1).padStart(6);
+  logEl.textContent += `[${s}s] ${text}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function draw() {
+  const sec = Math.floor((performance.now() - t0) / 1000);
+  const mm = String(Math.floor(sec / 60)).padStart(2, '0'), ss = String(sec % 60).padStart(2, '0');
+  ctx.fillStyle = '#111412'; ctx.fillRect(0, 0, 640, 360);
+  ctx.fillStyle = '#c4fa40'; ctx.font = '700 28px -apple-system,sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('APPFOOT · AO VIVO', 320, 60);
+  ctx.fillStyle = '#f3f5eb'; ctx.font = '700 88px -apple-system,sans-serif';
+  ctx.fillText('FLA 1 × 0 PAL', 320, 170);
+  ctx.font = '700 64px -apple-system,sans-serif'; ctx.fillStyle = '#c4fa40';
+  ctx.fillText(`${mm}:${ss}`, 320, 255);
+  ctx.font = '22px -apple-system,sans-serif'; ctx.fillStyle = '#9aa391';
+  ctx.fillText(`timer ${ticks} · quadros ${rafs}`, 320, 320);
+}
+
+// Dois relógios: setInterval (como o jogo usa) e requestAnimationFrame, para ver qual o iPhone pausa.
+setInterval(() => { ticks++; draw(); }, 250);
+(function loop() { rafs++; requestAnimationFrame(loop); })();
+draw();
+
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+log(`Modo app (tela inicial): ${standalone ? 'SIM' : 'não, navegador'}`);
+log(`captureStream: ${typeof canvas.captureStream === 'function' ? 'sim' : 'NÃO'}`);
+log(`pictureInPictureEnabled: ${document.pictureInPictureEnabled}`);
+log(`requestPictureInPicture: ${typeof video.requestPictureInPicture === 'function' ? 'sim' : 'NÃO'}`);
+log(`webkitSetPresentationMode: ${typeof video.webkitSetPresentationMode === 'function' ? 'sim' : 'não'}`);
+log(`webkitSupportsPresentationMode(PiP): ${typeof video.webkitSupportsPresentationMode === 'function' ? video.webkitSupportsPresentationMode('picture-in-picture') : 'n/d'}`);
+log(`Navegador: ${navigator.userAgent}`);
+
+try {
+  video.srcObject = canvas.captureStream(30);
+  video.play().catch(e => log(`video.play (automático) recusado: ${e.name}. Normal; toque em Abrir PiP.`));
+} catch (e) { log(`ERRO ao criar o vídeo do canvas: ${e.name}: ${e.message}`); }
+
+video.addEventListener('enterpictureinpicture', () => log('EVENTO: entrou em PiP'));
+video.addEventListener('leavepictureinpicture', () => log('EVENTO: saiu do PiP'));
+video.addEventListener('webkitpresentationmodechanged', () => log(`EVENTO: webkitPresentationMode = ${video.webkitPresentationMode}`));
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt = performance.now(); hiddenTicks = ticks; hiddenRafs = rafs;
+    log('Página ocultada.');
+  } else if (hiddenAt !== null) {
+    const s = (performance.now() - hiddenAt) / 1000;
+    log(`Página de volta. Ficou oculta ${s.toFixed(1)} s.`);
+    log(`  timer rodou ${ticks - hiddenTicks}x (esperado ~${Math.round(s * 4)}).`);
+    log(`  rAF rodou ${rafs - hiddenRafs}x (esperado ~${Math.round(s * 60)}).`);
+    hiddenAt = null;
+  }
+});
+
+$('abrir').addEventListener('click', async () => {
+  try {
+    await video.play();
+    log(`Vídeo tocando (${video.videoWidth}x${video.videoHeight}).`);
+    if (typeof video.requestPictureInPicture === 'function') {
+      await video.requestPictureInPicture();
+      log('requestPictureInPicture: OK');
+    } else if (typeof video.webkitSetPresentationMode === 'function') {
+      video.webkitSetPresentationMode('picture-in-picture');
+      log('webkitSetPresentationMode chamado.');
+    } else {
+      log('ERRO: este navegador não oferece PiP.');
+    }
+  } catch (e) {
+    log(`ERRO no PiP: ${e.name}: ${e.message}`);
+    if (typeof video.webkitSetPresentationMode === 'function') {
+      try { video.webkitSetPresentationMode('picture-in-picture'); log('Tentativa pelo método da Apple feita.'); }
+      catch (e2) { log(`ERRO (Apple): ${e2.name}: ${e2.message}`); }
+    }
+  }
+});
+$('fechar').addEventListener('click', async () => {
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode('inline');
+    else log('Nenhum PiP aberto.');
+  } catch (e) { log(`ERRO ao fechar: ${e.name}: ${e.message}`); }
+});
+$('limpar').addEventListener('click', () => { logEl.textContent = ''; });
+</script>
+</body>
+</html>

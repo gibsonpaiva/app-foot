@@ -1,0 +1,4 @@
+.live-ratings + .live-ratings { border-top: 1px solid var(--rule); }
+.appfoot .live-ratings table { table-layout: fixed; white-space: normal; }
+.appfoot .live-ratings th:first-child { text-align: left; overflow-wrap: anywhere; }
+.appfoot .live-ratings thead th:not(:first-child) { width: 4em; text-align: center; }

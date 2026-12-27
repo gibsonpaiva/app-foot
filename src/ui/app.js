@@ -1,0 +1,340 @@
+import './styles.css';
+import './library.css';
+import { createCareer, startMatch, tickMatch, forcedSubs, autoLineup, restedLineup, savePreset, deletePreset, applyPresetTactics, previewFormation, confirmFormation, setFormation, swapPlayer, setTactic, nextSeason, chooseClub } from '../game/index.js';
+import { h,n,pad,club,icon,brand,href,link,button,heading,empty,badge } from './kit.js';
+import { duelsAgainst,latestThree } from '../game/duels.js';
+import { picker,home,agenda,classification,seasonView,careerView,duelSheet,duelList } from './league.js';
+import { squad,profile,formationSheet,playerSheet } from './squad.js';
+import { BUILD } from '../version.js';
+import { soundOn,setSound,unlockAudio,whistle,goalCheer } from '../audio.js';
+import { matchView,pauseSheet,updateMatch,installView } from './match.js';
+
+const mounts=new WeakMap();
+const primary=[['inicio','Início'],['elenco','Elenco'],['partidas','Partidas'],['classificacao','Classificação']];
+const secondary=[['carreira','Carreira'],['historico','Histórico'],['instalar','Instalar app']];
+const titles=Object.fromEntries([...primary,...secondary,['clubes','Escolha de clube'],['ao-vivo','Partida ao vivo'],['resumo','Súmula'],['perfil','Perfil'],['temporada','Fim de temporada']]);
+const group={clubes:'inicio',perfil:'elenco','ao-vivo':'partidas',resumo:'partidas',temporada:'historico'};
+const period=60000/90;
+const message=e=>e instanceof Error ? e.message : 'Não foi possível concluir a operação.';
+/** Monta a UI no contêiner recebido e devolve uma função de desmontagem. O chamador é dono do save. */
+export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveName,loadPastDuels,storageWarning=null}) {
+  mounts.get(root)?.();
+  const cloud=typeof onLibrary==='function';
+  let leaving=false, writeBlocked=false;
+  const controller=new AbortController(), opts={signal:controller.signal};
+  let c=career, page='', selected=null, sheet='', timer=null, fast=false, resetting=false, disposed=false;
+  let warning=storageWarning, feedback='', error=false, pending=Promise.resolve(), deferredInstall=null, trigger=null;
+  let formationDraft=null, sheetPlayer=null;
+  const at=()=>new URL(location.href), q=()=>at().searchParams, mine=()=>club(c,c?.clubId);
+  const wanted=()=>q().get('tela') || 'inicio';
+  function allowed(requested) {
+    if (!Object.hasOwn(titles,requested)) return 'desconhecida';
+    if (['instalar','carreira'].includes(requested)) return requested;
+    if (!c) return 'clubes';
+    if (c.needsClub && requested!=='historico') return 'clubes';
+    return requested==='clubes'?'inicio':requested;
+  }
+  root.classList.add('appfoot');
+  root.innerHTML='<a class="skip" href="#af-main">Pular para o conteúdo</a><div data-frame></div><dialog class="sheet" aria-labelledby="sheet-title"></dialog><div class="sr" aria-live="polite" aria-atomic="true" data-announcer></div>';
+  const $=s=>root.querySelector(s), dialog=$('dialog'), frame=$('[data-frame]');
+  function alerts() {
+    const host=$('[data-alerts]');
+    if (host) host.innerHTML=(warning?`<div class="notice warn" role="status">${icon('info')}<span>${h(warning)}</span></div>`:'')+(feedback?`<div class="notice ${error?'warn':''}" role="${error?'alert':'status'}">${icon(error?'info':'check')}<span>${h(feedback)}</span>${button('dismiss','×','dismiss','aria-label="Dispensar mensagem"')}</div>`:'');
+  }
+  function notify(text,isError=false) { feedback=text; error=isError; alerts(); }
+  function persist() {
+    if (!c || resetting || disposed) return;
+    const value=c;
+    const failed=err=>{
+      if (disposed || value!==c) return;
+      if (cloud) { writeBlocked=true; stop(); if (c.live) c.live.paused=true; }
+      warning=`Não foi possível salvar a carreira. ${message(err)}${cloud?' O avanço foi interrompido. Libere espaço se necessário e reabra a última gravação.':''}`;
+      render();
+    };
+    let write;
+    try { write=Promise.resolve(save(value)); } catch(err) {write=Promise.reject(err);}
+    const handled=write.catch(failed);
+    // Na nuvem, uma falha local precisa impedir a troca; não esperar a publicação remota.
+    pending=cloud ? write : handled;
+  }
+  function stop() { if (timer!==null) clearInterval(timer); timer=null; }
+  function pause() {
+    stop();
+    if (c?.live&&!c.live.paused) {c.live.paused=true;persist();}
+  }
+  function run() {
+    stop();
+    if (page!=='ao-vivo'||!c?.live||c.live.paused||document.hidden||disposed) return;
+    timer=setInterval(()=>{
+      if (!c?.live||c.live.paused||document.hidden||page!=='ao-vivo') {pause();return;}
+      try {
+        const live=c.live, count=live.events.length;
+        tickMatch(c); persist();
+        if (live.events.slice(count).some(e=>e.type==='goal')) goalCheer();
+        if (!c.live) {stop();fast=false;whistle(3);go('resumo',{},true);return;}
+        if (c.live.paused) {stop();if (c.live.halftime) whistle(2);render();openSheet('bench');return;}
+        const changed=c.live.events.length!==count;
+        updateMatch(root,c.live,changed);
+        if (changed) $('[data-announcer]').textContent=c.live.events.slice(count).map(e=>e.text).join(' ');
+      } catch(e) {pause();render();notify(message(e),true);}
+    },period/(fast?4:1));
+  }
+  function navigation(items,label,cls='') {
+    return `<nav class="${cls}" aria-label="${label}">${items.map(([key,text])=>{
+      const current=(group[page]||page)===key, disabled=(!c||c.needsClub)&&['elenco','partidas','classificacao',...(!c?['historico']:[])].includes(key);
+      return disabled?`<span class="nav-disabled" aria-disabled="true">${icon(key==='historico'?'history':key)}${text}</span>`:`<a data-nav href="${href(key)}" ${current?'aria-current="page"':''}>${icon(key==='historico'?'history':key)}<span>${text}</span></a>`;
+    }).join('')}</nav>`;
+  }
+  function view() {
+    switch(page) {
+      case 'inicio': return home(c);
+      case 'clubes': return picker(c,snapshot,selected);
+      case 'partidas': return agenda(c,q());
+      case 'classificacao': return classification(c,q());
+      case 'elenco': return squad(c,mine());
+      case 'perfil': return profile(c,mine(),q().get('atleta'));
+      case 'resumo': case 'ao-vivo': return matchView(c,page==='ao-vivo',fast)+(cloud&&page==='resumo'?`<div class="actions">${button('library','Consultar rodadas em Meus saves')}</div>`:'');
+      case 'temporada': case 'historico': return seasonView(c,page==='temporada');
+      case 'carreira': return careerView(c,snapshot,cloud);
+      case 'instalar': return installView(Boolean(deferredInstall),matchMedia('(display-mode: standalone)').matches||navigator.standalone===true);
+      default: return heading('Navegação','Página não encontrada.')+link('inicio','Voltar ao início','btn primary');
+    }
+  }
+  function keyOf(el) {
+    if (!el||!frame.contains(el)) return null;
+    const attrs=['data-act','data-id','data-origin','data-value','data-key','data-change','name','href'];
+    const keys=attrs.filter(a=>el.hasAttribute(a));
+    return keys.length?el.localName+keys.map(a=>`[${a}="${CSS.escape(el.getAttribute(a))}"]`).join(''):null;
+  }
+  function render(focusPage=false) {
+    if (disposed) return;
+    const focus=keyOf(document.activeElement), oldY=window.scrollY;
+    const t=mine(), yr=n(c?.season??snapshot?.season);
+    let content;
+    try {content=view();} catch(e) {content=heading('Dados locais','Não foi possível abrir esta tela.')+empty('Dados indisponíveis',message(e))+link('carreira','Gerenciar carreira');}
+    document.title=`${titles[page]||'Página indisponível'} · AppFoot`;
+    frame.innerHTML=`<aside class="sidebar"><a class="brand" data-nav href="${href('inicio')}" aria-label="AppFoot, início">${brand}</a><div class="side-caption">CENTRAL DO TÉCNICO</div>${navigation(primary,'Navegação principal','nav-list')}<div class="side-caption aux">Fora de campo</div>${navigation(secondary,'Fora de campo','nav-list')}<footer class="side-footer">${icon('pitch')}<span>Futebol brasileiro<small>Caderno de temporada / ${yr}</small></span></footer></aside><div class="workspace"><header class="mast${cloud?' af-cloud-mast':''}"><a class="brand mobile-brand" data-nav href="${href('inicio')}" aria-label="AppFoot, início">${brand}</a><span class="mast-id">FUTEBOL BRASILEIRO <i></i> EDIÇÃO ${yr}</span>${cloud?`<div class="af-cloud-tools"><span class="af-save-name">${h(saveName)}</span><appfoot-sync role="status"></appfoot-sync>${button('library','Meus saves')}</div>`:''}<a class="identity" data-nav href="${href('carreira')}" aria-label="Abrir carreira">${t?badge(t):icon('carreira')}<span>${h(t?.short || 'Carreira')}</span>${icon('next')}</a></header><main id="af-main" tabindex="-1"><div data-alerts></div><article class="page ${focusPage?'arrive':''}">${content}</article><footer class="page-footer"><span>APPFOOT / ${yr} · Build ${BUILD}</span><div>${link('carreira','Carreira','')}${c?link('historico','Histórico',''):''}${link('instalar','Instalar app','')}</div></footer></main></div>${navigation(primary,'Abas principais','bottom-nav')}`;
+    alerts();
+    if (focusPage) {window.scrollTo(0,0);(frame.querySelector('h1')||$('#af-main')).focus({preventScroll:true});}
+    else if (focus) {const visible=[...frame.querySelectorAll(focus)].find(el=>el.getClientRects().length);visible?.focus({preventScroll:true});window.scrollTo(0,oldY);}
+  }
+  function closeSheet(restore=true) {
+    const was=sheet;sheet='';formationDraft=null;sheetPlayer=null;
+    if (dialog.open) dialog.close();
+    if (restore && was) {
+      const target=trigger&&frame.querySelector(trigger);
+      (target||frame.querySelector('[data-act="resume"]')||frame.querySelector('h1'))?.focus({preventScroll:true});
+    }
+    trigger=null;
+  }
+  function positionPlayerSheet() {
+    if (!dialog.open || !sheetPlayer || !matchMedia('(min-width:761px)').matches) return;
+    const anchor=trigger && frame.querySelector(trigger);
+    if (!anchor) return;
+    const box=anchor.getBoundingClientRect(), gap=6, margin=12;
+    const x=Math.max(margin, Math.min(box.left, document.documentElement.clientWidth-dialog.offsetWidth-margin));
+    const below=box.bottom+gap, above=box.top-dialog.offsetHeight-gap;
+    const y=Math.max(margin, Math.min(below+dialog.offsetHeight<=innerHeight-margin?below:above, innerHeight-dialog.offsetHeight-margin));
+    dialog.style.setProperty('--player-x',`${x}px`);
+    dialog.style.setProperty('--player-y',`${y}px`);
+  }
+  function openSheet(type,opener,data=null) {
+    const source=keyOf(opener||document.activeElement)||trigger;
+    const isPlayer=type==='player'||type==='reserves';
+    const body=type==='duels'?duelSheet(c,data):isPlayer?playerSheet(c,mine(),data,type==='reserves'):type==='formation'?formationSheet(mine(),data):type==='bench'?pauseSheet(c):`<span class="kicker">Dados deste dispositivo</span><h2 id="sheet-title">Apagar a carreira?</h2><p>Ao confirmar, você perde o elenco, os resultados e o histórico desta carreira. Essa ação não pode ser desfeita.</p><div class="sheet-actions">${button('cancel','Manter carreira','btn primary','autofocus')}${button('confirm-reset','Apagar e recomeçar','btn danger')}</div>`;
+    if (sheet) closeSheet(false);
+    trigger=source;sheet=type;formationDraft=type==='formation'?data:null;sheetPlayer=isPlayer?data:null;
+    dialog.classList.toggle('player-sheet',isPlayer);
+    dialog.innerHTML=`<div class="handle" aria-hidden="true"></div>${button('cancel',icon('close'),'sheet-close','aria-label="Fechar painel"')}${body}<p data-sheet-error role="alert"></p>`;
+    dialog.showModal();
+    positionPlayerSheet();
+    const focus=type==='reserves'?'[data-act="bring-in"]':type==='player'?'[data-act="pick-reserve"]:enabled, a[data-nav]':type==='formation'?'select':type==='bench'?(c.live.halftime?'a[data-nav]':'[data-act="resume"]'):'[data-act="cancel"][autofocus]';
+    (dialog.querySelector(focus)||dialog.querySelector('.sheet-close')).focus({preventScroll:true});
+    dialog.scrollTop=0;
+  }
+  function enter() {
+    closeSheet(false);
+    page=allowed(wanted());feedback='';
+    if (page!=='ao-vivo') pause();
+    render(true);
+    if (page==='ao-vivo'&&c?.live?.paused) openSheet('bench');
+  }
+  function go(dest,params={},replace=false) {
+    const url=at();
+    for (const k of ['tela','serie','rodada','atleta','aba']) url.searchParams.delete(k);
+    url.searchParams.set('tela',dest);for(const [k,v] of Object.entries(params)) url.searchParams.set(k,v);
+    url.hash='';
+    move(url,replace);
+  }
+  function move(url,replace=false) {
+    if (url.href!==location.href) history[replace?'replaceState':'pushState'](history.state,'',url.href);
+    enter();
+  }
+  function apply(fn,text) {fn();persist();render();if (text) notify(text);}
+  function finishFormation(choices) {
+    if (sheet!=='formation'||!formationDraft||!dialog.open||page!=='elenco') return;
+    if (writeBlocked) throw new Error('Reabra a última gravação para voltar a jogar.');
+    apply(()=>{confirmFormation(c,formationDraft,choices);closeSheet();},choices==='auto'?'Escalação automática aplicada.':choices==='rested'?'Time montado pelo preparo.':'Formação e titulares confirmados.');
+  }
+  // Muda a formação mantendo os titulares; se faltar especialista, abre a janela para escolher quem improvisa.
+  function chooseFormation(v,trigger,done='Formação atualizada com os mesmos titulares.') {
+    if (c.live) {apply(()=>setFormation(c,v),done==='Formação atualizada com os mesmos titulares.'?'Formação atualizada.':done);return;}
+    if (mine().formation===v) return;
+    const plan=previewFormation(c,v);
+    if (plan.lineup) apply(()=>confirmFormation(c,plan,[]),done);
+    else openSheet('formation',trigger,plan);
+  }
+  function teamFrom(list,id) {const item=list?.find(x=>String(x.id)===id);if(!item)throw new Error('O registro selecionado não está disponível.');return item;}
+  async function action(el) {
+    const a=el.dataset.act, v=el.dataset.value;
+    unlockAudio();
+    if (writeBlocked && ['sign','kick','resume','auto','rested','preset-apply','preset-delete','formation','tactic','season','bring-in'].includes(a)) throw new Error('Reabra a última gravação para voltar a jogar.');
+    switch(a) {
+      case 'dismiss': notify('');break;
+      case 'pick': selected=teamFrom((c||snapshot).clubs,el.dataset.id).id;render();frame.querySelector('[data-act="sign"]')?.focus();break;
+      case 'sign': {
+        const t=(c||snapshot).clubs.find(t=>t.id===selected&&t.division==='A');if(!t)throw new Error('Escolha um clube da Série A.');
+        if(c?.needsClub) chooseClub(c,t.id);else if(!c)c=createCareer(snapshot,t.id);else return;
+        selected=null;persist();go('inicio',{},true);break;
+      }
+      case 'kick': if(!c.live)startMatch(c);fast=false;persist();go('ao-vivo');run();break;
+      case 'pause': pause();render();openSheet('bench',frame.querySelector('[data-act="resume"]'));break;
+      case 'bench': openSheet('bench',el);break;
+      case 'resume': if(c?.live&&!document.hidden){const forced=forcedSubs(c);if(forced.length)throw new Error(`Troca obrigatória: ${forced.map(p=>p.name).join(', ')} está lesionado e precisa sair antes de retomar.`);closeSheet(false);delete c.live.halftime;c.live.paused=false;persist();render();frame.querySelector('[data-act="pause"]')?.focus({preventScroll:true});run();}break;
+      case 'sound': setSound(!soundOn());render();break;
+      case 'speed': fast=!fast;render();run();break;
+      case 'duels': {
+        if (page!=='classificacao') return;
+        const opponent=teamFrom(c.clubs,el.dataset.id).id;
+        const {games,years}=duelsAgainst(c,opponent);
+        const lookup=years.length && loadPastDuels;
+        const notice=lookup?'Consultando as rodadas de temporadas anteriores…':years.length?'Algumas temporadas antigas não estão disponíveis neste aparelho.':'';
+        openSheet('duels',el,{opponent,games,notice});
+        if (!lookup) break;
+        const host=dialog.querySelector('[data-duel-list]');
+        const stillOpen=()=>!disposed && sheet==='duels' && dialog.open && dialog.contains(host);
+        try {
+          const past=await loadPastDuels(opponent,years);
+          if (stillOpen()) host.innerHTML=duelList(c,latestThree(opponent,[...games,...past]));
+        } catch(e) {
+          if (stillOpen()) host.innerHTML=duelList(c,games,message(e));
+        }
+        break;
+      }
+      case 'starter': {
+        if (page!=='elenco') return;
+        const p=teamFrom(mine().players,el.dataset.id);
+        openSheet(c.live?'reserves':'player',el,p);break;
+      }
+      case 'pick-reserve':
+        if (page==='elenco'&&sheet==='player'&&dialog.open) openSheet('reserves',null,sheetPlayer);
+        break;
+      case 'bring-in': {
+        if (page!=='elenco'||sheet!=='reserves'||!dialog.open||!sheetPlayer) return;
+        const t=mine(), out=sheetPlayer, incoming=teamFrom(t.players,el.dataset.id);
+        if (t.lineup.includes(incoming.id)) throw new Error('O jogador escolhido já é titular.');
+        const origin=trigger && frame.querySelector(trigger)?.dataset.origin;
+        apply(()=>{swapPlayer(c,out.id,incoming.id);closeSheet(false);},`Sai ${out.name}. Entra ${incoming.name}.`);
+        frame.querySelector(`button[data-act="starter"][data-id="${CSS.escape(String(incoming.id))}"][data-origin="${origin==='lista'?'lista':'campo'}"]`)?.focus({preventScroll:true});
+        break;
+      }
+      case 'auto':
+        if (sheet==='formation') finishFormation('auto');
+        else apply(()=>autoLineup(c),'Escalação automática aplicada.');
+        break;
+      case 'rested':
+        if (sheet==='formation') finishFormation('rested');
+        else apply(()=>restedLineup(c),'Time montado pelo preparo.');
+        break;
+      case 'formation': chooseFormation(v,el);break;
+      case 'preset-apply': {
+        const preset=(c.presets??[]).find(p=>p.id===el.dataset.id);
+        if (!preset) throw new Error('Esquema não encontrado.');
+        const change=mine().formation!==preset.formation&&!c.live ? !previewFormation(c,preset.formation).lineup : false;
+        apply(()=>applyPresetTactics(c,preset.id),change?`Tática de “${preset.name}” aplicada. Confirme a formação ${preset.formation}.`:`Esquema “${preset.name}” aplicado.`);
+        chooseFormation(preset.formation,frame.querySelector(`[data-act="preset-apply"][data-id="${CSS.escape(preset.id)}"]`),`Esquema “${preset.name}” aplicado.`);
+        break;
+      }
+      case 'preset-delete': {
+        let name='';
+        apply(()=>{name=deletePreset(c,el.dataset.id);},'');
+        notify(`Esquema “${name}” apagado.`);
+        break;
+      }
+      case 'tactic': apply(()=>setTactic(c,el.dataset.key,Number(v)),'Instrução tática atualizada.');break;
+      case 'season': nextSeason(c);selected=null;persist();go(c.needsClub?'clubes':'inicio',{},true);break;
+      case 'library': {
+        if (!cloud||leaving) return;
+        leaving=true;
+        try {pause();await pending;if (!disposed) await onLibrary();}
+        finally {leaving=false;if(!disposed&&c?.live?.paused) render();}
+        break;
+      }
+      case 'reset': if(!cloud)openSheet('reset',el);break;
+      case 'cancel': closeSheet();break;
+      case 'confirm-reset': {
+        if(cloud||sheet!=='reset'||!dialog.open||resetting) return;
+        resetting=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
+        try {await pending;await onReset();if(disposed)return;c=null;selected=null;fast=false;go('clubes',{},true);} finally {resetting=false;dialog.querySelectorAll('button').forEach(b=>b.disabled=false);}
+        break;
+      }
+      case 'install': if(deferredInstall){const event=deferredInstall;deferredInstall=null;await event.prompt();await event.userChoice;if(!disposed)render();}break;
+    }
+  }
+  function failed(e) {if(disposed)return;if(sheet)dialog.querySelector('[data-sheet-error]').textContent=message(e);else notify(message(e),true);}
+  root.addEventListener('click',e=>{
+    const el=e.target.closest('a[data-nav],button[data-act]') || e.target.closest('tr[data-duel-row]')?.querySelector('button[data-act="duels"]');
+    if (!el||!root.contains(el)||el.disabled) return;
+    if (leaving||resetting) {e.preventDefault();return;}
+    if(el.matches('a')) {if(e.button||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();move(new URL(el.href));}
+    else action(el).catch(failed);
+  },opts);
+  root.addEventListener('submit',e=>{
+    const form=e.target;
+    if (form.matches('[data-form="preset"]')) {
+      e.preventDefault();
+      if (leaving||resetting) return;
+      try {
+        if (writeBlocked) throw new Error('Reabra a última gravação para voltar a jogar.');
+        let result;
+        apply(()=>{result=savePreset(c,form.querySelector('[data-preset-name]').value);},'');
+        notify(result.updated?`Esquema “${result.name}” atualizado com a formação e a tática atuais.`:`Esquema “${result.name}” salvo.`);
+      } catch(err){failed(err);}
+      return;
+    }
+    if (form.matches('[data-form="formation"]')) {
+      e.preventDefault();
+      if (leaving||resetting||!formationDraft) return;
+      try {
+        const data=new FormData(form);
+        finishFormation(formationDraft.gaps.map(({slot,role,candidates})=>({slot,role,id:candidates[data.get(`slot-${slot}`)]})));
+      } catch(err){failed(err);}
+      return;
+    }
+  },opts);
+  root.addEventListener('change',e=>{if(!leaving&&e.target.matches('[data-change="round"]'))go('partidas',{serie:e.target.dataset.div,rodada:e.target.value});},opts);
+  root.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement)e.target.hidden=true;},{...opts,capture:true});
+  dialog.addEventListener('cancel',e=>{e.preventDefault();if(!resetting)closeSheet();},opts);
+  dialog.addEventListener('click',e=>{if(e.target!==dialog||resetting)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSheet();},opts);
+  function suspend() {if(c?.live&&!c.live.paused){pause();render();if(page==='ao-vivo'&&!sheet)openSheet('bench');}}
+  // Espaço pausa a partida ao vivo; não interfere em campos de texto nem com a janela aberta.
+  let spaceUsed=false;
+  document.addEventListener('keydown',e=>{
+    if (e.code!=='Space'||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.target.closest?.('input,select,textarea,[contenteditable]')) return;
+    if (page!=='ao-vivo'||!c?.live||c.live.paused||dialog.open||leaving||resetting||disposed) return;
+    e.preventDefault(); spaceUsed=true;
+    if (e.repeat) return;
+    pause();render();openSheet('bench',frame.querySelector('[data-act="resume"]'));
+  },opts);
+  document.addEventListener('keyup',e=>{if(e.code==='Space'&&spaceUsed){e.preventDefault();spaceUsed=false;}},opts);
+  window.addEventListener('resize',positionPlayerSheet,opts);
+  window.addEventListener('popstate',enter,opts);
+  window.addEventListener('pagehide',suspend,opts);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();},opts);
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(page==='instalar')render();},opts);
+  window.addEventListener('appinstalled',()=>{deferredInstall=null;if(page==='instalar')render();},opts);
+  function unmount() {if(disposed)return;pause();disposed=true;controller.abort();closeSheet(false);root.replaceChildren();root.classList.remove('appfoot');mounts.delete(root);}
+  mounts.set(root,unmount);
+  pause();enter();
+  return unmount;
+}

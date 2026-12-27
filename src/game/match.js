@@ -369,6 +369,7 @@ function attempt(c, m, ctx, units, i) {
     m.score[i]++; s.goals++; p.goals++;
     event(m, 'goal', `${text} ${m.score[0]} × ${m.score[1]}.`, team.id, p.id,
       { scorerName: p.name, assist: passer?.p.id ?? null, assistName: passer?.p.name ?? null, ...flags });
+    if (passer) passer.p.assists = (passer.p.assists ?? 0) + 1; // total da temporada; não consome sorteio
   } else if (result === 'save') {
     keeper.s.saves++; keeper.p.saves++;
     event(m, 'save', text, ctx[1 - i].team.id, keeper.p.id, { shooter: p.id, ...flags });

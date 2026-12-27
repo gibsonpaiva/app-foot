@@ -121,12 +121,36 @@ export function playerSheet(c,t,p,showReserves) {
     group(`Posição natural da vaga · ${codes[role]}`,naturalForSlot)+group('Outras posições',other.filter(r=>r.position!==role));
 }
 const tacticText=p=>tactics.map(([key,,labels])=>labels[(p.tactics?.[key]??0)+1]??'—').join(' · ');
-function presetBox(c,locked) {
-  const list=c.presets??[];
+// Na tela fica só o botão; a lista e o formulário abrem num painel, para não ocupar espaço.
+function presetButton(c) {
+  const total=c.presets?.length??0;
+  return `<div class="preset-box">${button('presets',`Esquemas salvos${total?` (${n(total)})`:''}`,'btn','aria-haspopup="dialog"')}</div>`;
+}
+export function presetSheet(c) {
+  const list=c.presets??[], locked=c.round===39 || Boolean(c.live&&!c.live.paused);
   const rows=list.length
     ? `<ul class="preset-list">${list.map(p=>`<li><div class="grow"><strong>${h(p.name)}</strong><p class="fine">${h(p.formation)} · ${h(tacticText(p))}</p></div><div class="preset-actions">${button('preset-apply','Aplicar','btn',`data-id="${h(p.id)}" aria-label="Aplicar o esquema ${h(p.name)}" ${locked?'disabled':''}`)}${button('preset-delete','Apagar','btn danger',`data-id="${h(p.id)}" aria-label="Apagar o esquema ${h(p.name)}"`)}</div></li>`).join('')}</ul>`
-    : '<p class="fine">Nenhum esquema salvo ainda. Escolha a formação e a tática e salve com um nome.</p>';
-  return `<section class="preset-box" aria-labelledby="preset-title"><h3 id="preset-title">Esquemas salvos</h3><p class="fine">Guarda só a formação e a tática, não a escalação. Ao aplicar, os titulares atuais continuam.</p>${rows}<form class="preset-form" data-form="preset"><label>Nome do esquema<input data-preset-name maxlength="30" required autocomplete="off" placeholder="Ex.: Retranca fora de casa"></label><button class="btn primary" type="submit">Salvar formação e tática atuais</button></form></section>`;
+    : '<p class="fine">Nenhum esquema salvo ainda.</p>';
+  return `<span class="kicker">Plano de jogo</span><h2 id="sheet-title">Esquemas salvos</h2>${rows}<form class="preset-form" data-form="preset"><label>Salvar formação e tática atuais como<input data-preset-name maxlength="30" required autocomplete="off" placeholder="Ex.: Retranca fora de casa"></label><button class="btn primary" type="submit">Salvar</button></form>`;
+}
+// Top 10 do seu elenco na temporada. O cartão do jogador abre ao passar o mouse ou segurar o dedo.
+function ranking(title,rows,value,fallback) {
+  const list=rows.length
+    ? `<ol class="leaders">${rows.slice(0,10).map((p,i)=>`<li><small>${pad(i+1)}</small><span><a data-nav data-card="${h(p.id)}" draggable="false" href="${href('perfil',{atleta:p.id})}"><b>${h(p.name)}</b></a><small>${h(positions[p.position])}</small></span><strong>${value(p)}</strong></li>`).join('')}</ol>`
+    : `<p class="fine">${fallback}</p>`;
+  return panel('Top 10',title,list);
+}
+export function statistics(c,t) {
+  const games=Math.max(0,...t.players.map(p=>p.appearances??0)), minimum=Math.max(1,Math.min(3,games));
+  const by=(value,filter)=>t.players.filter(filter).sort((a,b)=>value(b)-value(a)||a.minutes-b.minutes||a.name.localeCompare(b.name,'pt-BR'));
+  const goals=by(p=>p.goals,p=>p.goals>0);
+  const assists=by(p=>p.assists??0,p=>p.assists>0);
+  const ratings=by(p=>p.averageMatchRating,p=>p.ratedGames>=minimum);
+  return link('elenco',`${icon('back')} Elenco`,'text-link')+heading(`Prancheta / ${h(t.short)}`,'Estatísticas.',`${h(t.name)} · Temporada ${n(c.season)}.`)+
+    `<div class="overview stats-grid">${ranking('Gols',goals,p=>n(p.goals),'Ninguém marcou ainda nesta temporada.')}`+
+    ranking('Assistências',assists,p=>n(p.assists),'Nenhuma assistência registrada ainda.')+
+    ranking(`Melhores médias`,ratings,p=>grade(p.averageMatchRating),'Ainda não há jogos suficientes para uma média.')+'</div>'+
+    (ratings.length?`<p class="fine">Médias: mínimo de ${n(minimum)} ${minimum===1?'jogo':'jogos'}.</p>`:'');
 }
 export function squad(c,t) {
   const side=c.live?.sides?.find(s=>s.id===t.id), locked=c.round===39 || Boolean(c.live&&!c.live.paused);
@@ -134,8 +158,9 @@ export function squad(c,t) {
   const rating=rosterRating(c,t);
   const reserves=t.players.filter(p=>!t.lineup.includes(p.id)), active=lineup.filter(p=>activePlayer(p,side)).length;
   return heading(`Prancheta / ${h(t.short)}`,'Elenco.',`${h(t.name)} · ${n(t.players.length)} jogadores registrados.`)+
+    link('estatisticas',`Estatísticas ${icon('next')}`,'text-link stats-link')+
     (c.live?`<div class="callout">${icon('pause')}<div><b>Partida pausada aos ${n(c.live.minute)}′</b><p>${n(side?.subs||0)} de 5 substituições usadas.</p></div>${link('ao-vivo','Voltar ao placar','btn primary')}</div>`:'')+
-    `<div class="overview pitch-grid">${panel('Onze iniciais','Escalação',`<p class="lineup-hint">${side?'Toque em um titular para escolher quem entra.':'Toque em um titular para ver o perfil ou substituí-lo.'}</p>`+pitch(t,side,roles)+sectors(t,side)+`<div class="tool-group"><span class="kicker">Formação</span><div class="segments">${forms.map(f=>button('formation',f,'',`data-value="${f}" aria-pressed="${f===t.formation}" ${locked?'disabled':''}`)).join('')}</div></div>`,'<div class="lineup-tools">'+button('auto','Escalação automática','btn subtle',locked||side?'disabled':'')+button('rested','Preparo','btn subtle',locked||side?'disabled':'')+'</div>')}${panel('Plano de jogo','Tática',tactics.map(([key,title,labels])=>`<fieldset class="tool-group"><legend>${title}</legend><div class="segments">${labels.map((l,i)=>button('tactic',l,'',`data-key="${key}" data-value="${i-1}" aria-pressed="${t.tactics[key]===i-1}" ${locked?'disabled':''}`)).join('')}</div></fieldset>`).join('')+`<p class="fine">Ritmo e marcação mais intensos aumentam o desgaste.</p>`+presetBox(c,locked))}</div>`+
+    `<div class="overview pitch-grid">${panel('Onze iniciais','Escalação',`<p class="lineup-hint">${side?'Toque em um titular para escolher quem entra.':'Toque em um titular para ver o perfil ou substituí-lo.'}</p>`+pitch(t,side,roles)+sectors(t,side)+`<div class="tool-group"><span class="kicker">Formação</span><div class="segments">${forms.map(f=>button('formation',f,'',`data-value="${f}" aria-pressed="${f===t.formation}" ${locked?'disabled':''}`)).join('')}</div></div>`,'<div class="lineup-tools">'+button('auto','Escalação automática','btn subtle',locked||side?'disabled':'')+button('rested','Preparo','btn subtle',locked||side?'disabled':'')+'</div>')}${panel('Plano de jogo','Tática',tactics.map(([key,title,labels])=>`<fieldset class="tool-group"><legend>${title}</legend><div class="segments">${labels.map((l,i)=>button('tactic',l,'',`data-key="${key}" data-value="${i-1}" aria-pressed="${t.tactics[key]===i-1}" ${locked?'disabled':''}`)).join('')}</div></fieldset>`).join('')+`<p class="fine">Ritmo e marcação mais intensos aumentam o desgaste.</p>`+presetButton(c))}</div>`+
     `<div class="overview roster-grid">${panel('Escalação','Titulares',roster(t,side,lineup,roles,rating),tag(`${n(active)} / ${n(lineup.length)} ativos`))}${panel('No banco','Reservas',roster(t,side,reserves,roles,rating),tag(n(reserves.length)))}</div>`;
 }
 function productionStats(p) {

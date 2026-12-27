@@ -8,7 +8,13 @@ const half = r => r <= 19 ? 'Turno' : 'Returno';
 const score = f => f.score ? `${n(f.score[0])} : ${n(f.score[1])}` : '×';
 const turn = c => Math.min(c.round,38);
 const matchCTA = c => c.live ? link('ao-vivo',`Voltar à partida ${icon('arrow')}`,'btn dark') : button('kick',`Jogar rodada ${icon('play')}`,'btn dark');
-function teamBlock(t) { return `<div class="team-block">${badge(t,true)}<b>${h(t?.name)}</b></div>`; }
+function teamBlock(t,rank='') { return `<div class="team-block">${badge(t,true)}<b>${h(t?.name)}${rank?` <span class="team-rank" title="${n(rank)}º na tabela" aria-label="${n(rank)}º na tabela">${n(rank)}º</span>`:''}</b></div>`; }
+// Posição do adversário na tabela; antes do primeiro jogo a ordem ainda não diz nada.
+function opponentRank(c,id) {
+  if (id===c.clubId) return '';
+  const row=standings(c,club(c,id).division).find(r=>r.id===id);
+  return row?.played ? row.rank : '';
+}
 export function picker(c,snapshot,selected) {
   const teams=(c || snapshot)?.clubs?.filter(t=>t.division === 'A') || [];
   const active=teams.find(t=>t.id === selected), season=c?.season ?? snapshot?.season;
@@ -18,7 +24,7 @@ export function picker(c,snapshot,selected) {
 }
 function feature(c,f) {
   if (!f) return `<section class="ticket"><div class="ticket-inner">${engraving}<span class="edition">${icon('trophy')} EDIÇÃO ENCERRADA</span><h2>Fim de temporada.</h2>${link('temporada',`Ver balanço ${icon('arrow')}`,'btn dark')}</div></section>`;
-  return `<section class="ticket">${engraving}<div class="ticket-inner"><div class="ticket-line"><span class="edition">${icon('pitch')} JOGO DE CAPA</span><span class="ink-pill">${c.live ? 'Em andamento' : 'Próxima partida'}</span></div><div class="versus">${teamBlock(club(c,f.home))}<span>${c.live ? score(c.live) : '×'}</span>${teamBlock(club(c,f.away))}</div><div class="ticket-footer"><span>Brasileirão · Série A<br><b>${half(c.round)} / Rodada ${pad(c.round)}</b></span>${matchCTA(c)}</div></div><div class="stub"><span>JORNADA</span><b>${pad(c.round)}</b></div></section>`;
+  return `<section class="ticket">${engraving}<div class="ticket-inner"><div class="ticket-line"><span class="edition">${icon('pitch')} JOGO DE CAPA</span><span class="ink-pill">${c.live ? 'Em andamento' : 'Próxima partida'}</span></div><div class="versus">${teamBlock(club(c,f.home),opponentRank(c,f.home))}<span>${c.live ? score(c.live) : '×'}</span>${teamBlock(club(c,f.away),opponentRank(c,f.away))}</div><div class="ticket-footer"><span>Brasileirão · Série A<br><b>${half(c.round)} / Rodada ${pad(c.round)}</b></span>${matchCTA(c)}</div></div><div class="stub"><span>JORNADA</span><b>${pad(c.round)}</b></div></section>`;
 }
 function fixtureRows(c,list) {
   if (!list?.length) return empty('Sem confrontos','Não há jogos publicados para esta rodada.');

@@ -4,7 +4,7 @@ import { createCareer, startMatch, tickMatch, forcedSubs, autoLineup, restedLine
 import { h,n,pad,club,icon,brand,href,link,button,heading,empty,badge } from './kit.js';
 import { duelsAgainst,latestThree } from '../game/duels.js';
 import { picker,home,agenda,classification,seasonView,careerView,duelSheet,duelList } from './league.js';
-import { squad,profile,formationSheet,playerSheet,playerCard } from './squad.js';
+import { statistics,presetSheet,squad,profile,formationSheet,playerSheet,playerCard } from './squad.js';
 import { BUILD } from '../version.js';
 import { soundOn,setSound,unlockAudio,whistle,goalCheer } from '../audio.js';
 import { matchView,pauseSheet,updateMatch,installView } from './match.js';
@@ -12,8 +12,8 @@ import { matchView,pauseSheet,updateMatch,installView } from './match.js';
 const mounts=new WeakMap();
 const primary=[['inicio','Início'],['elenco','Elenco'],['partidas','Partidas'],['classificacao','Classificação']];
 const secondary=[['carreira','Carreira'],['historico','Histórico'],['instalar','Instalar app']];
-const titles=Object.fromEntries([...primary,...secondary,['clubes','Escolha de clube'],['ao-vivo','Partida ao vivo'],['resumo','Súmula'],['perfil','Perfil'],['temporada','Fim de temporada']]);
-const group={clubes:'inicio',perfil:'elenco','ao-vivo':'partidas',resumo:'partidas',temporada:'historico'};
+const titles=Object.fromEntries([...primary,...secondary,['clubes','Escolha de clube'],['ao-vivo','Partida ao vivo'],['resumo','Súmula'],['perfil','Perfil'],['estatisticas','Estatísticas'],['temporada','Fim de temporada']]);
+const group={clubes:'inicio',perfil:'elenco',estatisticas:'elenco','ao-vivo':'partidas',resumo:'partidas',temporada:'historico'};
 const period=60000/90;
 const message=e=>e instanceof Error ? e.message : 'Não foi possível concluir a operação.';
 // Cartão do jogador: mouse ou foco de teclado abrem na hora; no toque, só segurando 500 ms.
@@ -156,7 +156,10 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   function navigation(items,label,cls='') {
     return `<nav class="${cls}" aria-label="${label}">${items.map(([key,text])=>{
       const current=(group[page]||page)===key, disabled=(!c||c.needsClub)&&['elenco','partidas','classificacao',...(!c?['historico']:[])].includes(key);
-      return disabled?`<span class="nav-disabled" aria-disabled="true">${icon(key==='historico'?'history':key)}${text}</span>`:`<a data-nav href="${href(key)}" ${current?'aria-current="page"':''}>${icon(key==='historico'?'history':key)}<span>${text}</span></a>`;
+      const item=disabled?`<span class="nav-disabled" aria-disabled="true">${icon(key==='historico'?'history':key)}${text}</span>`:`<a data-nav href="${href(key)}" ${current?'aria-current="page"':''}>${icon(key==='historico'?'history':key)}<span>${text}</span></a>`;
+      // Só na barra lateral: passar o mouse (ou focar) em Elenco abre o atalho para Estatísticas ao lado.
+      if (disabled||key!=='elenco'||cls!=='nav-list') return item;
+      return `<div class="nav-group">${item}<div class="nav-fly"><a data-nav href="${href('estatisticas')}" ${page==='estatisticas'?'aria-current="page"':''}>Estatísticas</a></div></div>`;
     }).join('')}</nav>`;
   }
   function view() {
@@ -166,6 +169,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
       case 'partidas': return agenda(c,q());
       case 'classificacao': return classification(c,q());
       case 'elenco': return squad(c,mine());
+      case 'estatisticas': return statistics(c,mine());
       case 'perfil': return profile(c,mine(),q().get('atleta'));
       case 'resumo': case 'ao-vivo': return matchView(c,page==='ao-vivo',fast)+(cloud&&page==='resumo'?`<div class="actions">${button('library','Consultar rodadas em Meus saves')}</div>`:'');
       case 'temporada': case 'historico': return seasonView(c,page==='temporada');
@@ -218,14 +222,14 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
     cards.hide();
     const source=keyOf(opener||document.activeElement)||trigger;
     const isPlayer=type==='player'||type==='reserves';
-    const body=type==='duels'?duelSheet(c,data):isPlayer?playerSheet(c,mine(),data,type==='reserves'):type==='formation'?formationSheet(mine(),data):type==='bench'?pauseSheet(c):`<span class="kicker">Dados deste dispositivo</span><h2 id="sheet-title">Apagar a carreira?</h2><p>Ao confirmar, você perde o elenco, os resultados e o histórico desta carreira. Essa ação não pode ser desfeita.</p><div class="sheet-actions">${button('cancel','Manter carreira','btn primary','autofocus')}${button('confirm-reset','Apagar e recomeçar','btn danger')}</div>`;
+    const body=type==='duels'?duelSheet(c,data):isPlayer?playerSheet(c,mine(),data,type==='reserves'):type==='formation'?formationSheet(mine(),data):type==='bench'?pauseSheet(c):type==='presets'?presetSheet(c):`<span class="kicker">Dados deste dispositivo</span><h2 id="sheet-title">Apagar a carreira?</h2><p>Ao confirmar, você perde o elenco, os resultados e o histórico desta carreira. Essa ação não pode ser desfeita.</p><div class="sheet-actions">${button('cancel','Manter carreira','btn primary','autofocus')}${button('confirm-reset','Apagar e recomeçar','btn danger')}</div>`;
     if (sheet) closeSheet(false);
     trigger=source;sheet=type;formationDraft=type==='formation'?data:null;sheetPlayer=isPlayer?data:null;
     dialog.classList.toggle('player-sheet',isPlayer);
     dialog.innerHTML=`<div class="handle" aria-hidden="true"></div>${button('cancel',icon('close'),'sheet-close','aria-label="Fechar painel"')}${body}<p data-sheet-error role="alert"></p>`;
     dialog.showModal();
     positionPlayerSheet();
-    const focus=type==='reserves'?'[data-act="bring-in"]':type==='player'?'[data-act="pick-reserve"]:enabled, a[data-nav]':type==='formation'?'select':type==='bench'?(c.live.halftime?'a[data-nav]':'[data-act="resume"]'):'[data-act="cancel"][autofocus]';
+    const focus=type==='presets'?'[data-act="preset-apply"]:enabled':type==='reserves'?'[data-act="bring-in"]':type==='player'?'[data-act="pick-reserve"]:enabled, a[data-nav]':type==='formation'?'select':type==='bench'?(c.live.halftime?'a[data-nav]':'[data-act="resume"]'):'[data-act="cancel"][autofocus]';
     (dialog.querySelector(focus)||dialog.querySelector('.sheet-close')).focus({preventScroll:true});
     dialog.scrollTop=0;
   }
@@ -324,18 +328,21 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
         else apply(()=>restedLineup(c),'Time montado pelo preparo.');
         break;
       case 'formation': chooseFormation(v,el);break;
+      case 'presets': if (page==='elenco') openSheet('presets',el);break;
       case 'preset-apply': {
         const preset=(c.presets??[]).find(p=>p.id===el.dataset.id);
         if (!preset) throw new Error('Esquema não encontrado.');
+        closeSheet(false);
         const change=mine().formation!==preset.formation&&!c.live ? !previewFormation(c,preset.formation).lineup : false;
         apply(()=>applyPresetTactics(c,preset.id),change?`Tática de “${preset.name}” aplicada. Confirme a formação ${preset.formation}.`:`Esquema “${preset.name}” aplicado.`);
-        chooseFormation(preset.formation,frame.querySelector(`[data-act="preset-apply"][data-id="${CSS.escape(preset.id)}"]`),`Esquema “${preset.name}” aplicado.`);
+        chooseFormation(preset.formation,frame.querySelector('[data-act="presets"]'),`Esquema “${preset.name}” aplicado.`);
+        if (!sheet) frame.querySelector('[data-act="presets"]')?.focus({preventScroll:true});
         break;
       }
       case 'preset-delete': {
         let name='';
         apply(()=>{name=deletePreset(c,el.dataset.id);},'');
-        notify(`Esquema “${name}” apagado.`);
+        openSheet('presets',frame.querySelector('[data-act="presets"]')); // a lista continua aberta, já sem o apagado
         break;
       }
       case 'tactic': apply(()=>setTactic(c,el.dataset.key,Number(v)),'Instrução tática atualizada.');break;
@@ -375,6 +382,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
         if (writeBlocked) throw new Error('Reabra a última gravação para voltar a jogar.');
         let result;
         apply(()=>{result=savePreset(c,form.querySelector('[data-preset-name]').value);},'');
+        closeSheet();
         notify(result.updated?`Esquema “${result.name}” atualizado com a formação e a tática atuais.`:`Esquema “${result.name}” salvo.`);
       } catch(err){failed(err);}
       return;
@@ -402,6 +410,16 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
     e.preventDefault(); spaceUsed=true;
     if (e.repeat) return;
     pause();render();openSheet('bench',frame.querySelector('[data-act="resume"]'));
+  },opts);
+  // Teclas 1 a 4 abrem as abas principais (Início, Elenco, Partidas, Classificação), na ordem do menu.
+  // Não agem em campos de texto, com uma janela aberta, com tecla modificadora ou sem clube escolhido.
+  document.addEventListener('keydown',e=>{
+    const tab=/^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
+    if (!tab||e.key!==tab||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.repeat||e.target.closest?.('input,select,textarea,[contenteditable]')) return;
+    if (!c||c.needsClub||dialog.open||leaving||resetting||disposed) return;
+    e.preventDefault();
+    const dest=primary[tab-1][0];
+    if (dest!==page) go(dest);
   },opts);
   document.addEventListener('keyup',e=>{if(e.code==='Space'&&spaceUsed){e.preventDefault();spaceUsed=false;}},opts);
   window.addEventListener('resize',positionPlayerSheet,opts);

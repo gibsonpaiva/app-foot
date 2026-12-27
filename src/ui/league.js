@@ -1,6 +1,7 @@
 import { nextFixture, standings } from '../game/index.js';
 import { activePlayer } from '../game/squad.js';
 import { bestPlayers } from '../game/season.js';
+import { marketState, offers } from '../game/market.js';
 import { sectors,h,n,pad,club,name,icon,href,link,button,tag,empty,heading,panel,stat,badge,engraving } from './kit.js';
 
 const go = (page,label,params) => link(page,`${label} ${icon('arrow')}`,'text-link',params);
@@ -51,11 +52,18 @@ function clubRun(c,t) {
   const list=(rows,fallback)=>rows.length?`<ol class="club-run">${rows.join('')}</ol>`:`<p class="fine">${fallback}</p>`;
   return `<div class="overview">${panel('Forma do clube','Últimos cinco resultados',list(played,'Nenhum resultado anterior registrado para este clube.'),c.lastMatch?go('resumo','Súmula'): '')}${panel('Calendário do clube','Próximos adversários',list(upcoming,'Não há outro confronto agendado nesta edição.'),go('partidas','Agenda'))}</div>`;
 }
+// Só existe com a janela aberta.
+function marketNotice(c) {
+  const state=marketState(c);
+  if (!state) return '';
+  const total=offers(c).length;
+  return `<div class="notice market-note"><span><b>Janela aberta · dia ${n(state.day)} de ${n(state.days)}${total?` · ${n(total)} proposta${total===1?'':'s'}`:''}</b> · jogar a rodada encerra</span>${go('mercado','Ver')}</div>`;
+}
 export function home(c) {
   const t=club(c,c.clubId), row=standings(c,t.division).find(r=>r.id===t.id), f=nextFixture(c);
   const side=c.live?.sides.find(s=>s.id===t.id), unavailable=t.players.filter(p=>!activePlayer(p,side));
   const active=t.lineup.length-unavailable.filter(p=>t.lineup.includes(p.id)).length;
-  return heading(`Caderno do técnico / ${n(c.season)}`,'Início.',`O dia de jogo do ${h(t.name)}.`)+feature(c,f)+`<div class="overview">${panel('01 / Campanha','Seu campeonato',`<dl class="metrics">${stat('Posição',n(row.rank)+'º')}${stat('Pontos',n(row.pts))}${stat('Jogos',n(row.played))}</dl>`,go('classificacao','Tabela'))}${panel('02 / Vestiário','Prancheta',`<dl class="metrics">${stat('Esquema',h(t.formation))}${stat('Titulares aptos',n(active))}${stat('Desfalques',n(unavailable.length))}</dl>`,go('elenco','Ajustar'))}</div>` + clubRun(c,t);
+  return heading(`Caderno do técnico / ${n(c.season)}`,'Início.',`O dia de jogo do ${h(t.name)}.`)+marketNotice(c)+feature(c,f)+`<div class="overview">${panel('01 / Campanha','Seu campeonato',`<dl class="metrics">${stat('Posição',n(row.rank)+'º')}${stat('Pontos',n(row.pts))}${stat('Jogos',n(row.played))}</dl>`,go('classificacao','Tabela'))}${panel('02 / Vestiário','Prancheta',`<dl class="metrics">${stat('Esquema',h(t.formation))}${stat('Titulares aptos',n(active))}${stat('Desfalques',n(unavailable.length))}</dl>`,go('elenco','Ajustar'))}</div>` + clubRun(c,t);
 }
 function series(page,div,params={}) { return `<nav class="segments" aria-label="Divisão">${['A','B'].map(d=>`<a data-nav href="${href(page,{...params,serie:d})}" ${d===div?'aria-current="true"':''}>Série ${d}</a>`).join('')}</nav>`; }
 export function agenda(c,q) {
@@ -63,7 +71,7 @@ export function agenda(c,q) {
   const select=`<label class="inline-select">Rodada <select data-change="round" data-div="${div}">${Array.from({length:38},(_,i)=>`<option value="${i+1}" ${r===i+1?'selected':''}>${pad(i+1)} · ${half(i+1)}</option>`).join('')}</select></label>`;
   return heading(`Competição / ${n(c.season)}`,'Partidas.','As 38 rodadas do campeonato, do primeiro turno ao apito final.')+
     `<div class="toolbar">${series('partidas',div,{rodada:r})}${select}</div>`+panel(`${half(r)} / Série ${div}`,`Rodada ${pad(r)}`,fixtureRows(c,c.fixtures?.[div]?.[r-1])+`<div class="spread pager">${r>1?link('partidas',`${icon('back')} Anterior`,'btn',{rodada:r-1,serie:div}):'<span></span>'}${r<38?link('partidas',`Próxima ${icon('next')}`,'btn',{rodada:r+1,serie:div}):''}</div>`,tag(r<c.round?'Encerrada':r===c.round?'Rodada atual':'Agendada'))+
-    (div==='A' && r===c.round ? `<div class="actions">${matchCTA(c)}</div>` : div==='A' && c.lastMatch?.round===r ? go('resumo','Ver sua súmula') : '');
+    (div==='A' && r===c.round ? `${marketNotice(c)}<div class="actions">${matchCTA(c)}</div>` : div==='A' && c.lastMatch?.round===r ? go('resumo','Ver sua súmula') : '');
 }
 export function duelList(c,games,notice='') {
   const list=games.length ? `<ol class="duel-list">${games.map(g=>{

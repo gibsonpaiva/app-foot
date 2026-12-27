@@ -6,14 +6,16 @@
 //   npm run sim -- --seed=7              outras sementes, para conferir que um ajuste não serve só para um sorteio
 //
 // Seções: liga, placares, tempo, artilharia, volume, jogadas, disciplina, temporada, titular, favorito, improviso, preparo,
-// tatica, caracteristicas, notas.
+// tatica, caracteristicas, notas, dinheiro, mercado.
 // Metas "real" vêm de reference.json (node scripts/sim/reference.mjs). Metas "projeto" são escolhas do jogo,
 // sem dado real equivalente. Não altera saves, não acessa a rede e não faz parte do app.
 //
 // Para isolar o efeito de uma escolha, o time testado é o "do técnico" (c.clubId): o motor não refaz o XI dele nem
 // muda a tática dele. O adversário é da IA. As variantes comparadas usam as mesmas sementes.
 import { readFileSync } from 'node:fs';
-import { createCareer, restedLineup } from '../../src/game/index.js';
+import { createCareer, nextSeason, restedLineup } from '../../src/game/index.js';
+import { closeWindow, MARKET, openWindow, payRound, playerValue } from '../../src/game/market.js';
+import { archive } from '../../src/game/season.js';
 import { context, ENGINE, finishMatch, kickoff, lineupPower, playMinute, substitute } from '../../src/game/match.js';
 import { activePlayer, arrange, available, copy, prepareXI, slots, strength } from '../../src/game/squad.js';
 import { standings } from '../../src/game/league.js';
@@ -188,6 +190,78 @@ function series(n, make, { seed = 0, alternate = false, onMatch } = {}) {
   return { win: 100 * w / n, draw: 100 * d / n, loss: 100 * l / n, gf: gf / n, ga: ga / n, pts: (3 * w + d) / n };
 }
 
+// ---------- temporadas encadeadas com o mercado (sem técnico: os 40 clubes são da IA) ----------
+const CHAIN_SEASONS = 5;
+const chains = quick ? 1 : 3;
+const bestXI = team => xiOverall({ ...team, lineup: arrange(team.players, '4-4-2') });
+// Desvio e distância entre os 5 mais fortes e os 5 mais fracos, nos 40 clubes.
+function balance(c) {
+  const power = c.clubs.map(bestXI).sort((a, b) => b - a);
+  return { sd: sd(power), gap: mean(power.slice(0, 5)) - mean(power.slice(-5)) };
+}
+function chain(seed, market) {
+  const c = copy(base);
+  c.seed = seed; c.clubId = null;
+  const R = { windows: [], cash: [], minCash: Infinity, maxCash: 0, sizes: [Infinity, 0], keepers: Infinity,
+    badLineups: 0, checks: 0, before: balance(c), after: null, youth: 0, retired: 0, posMax: [], over: 0, overMax: 0, fwMax: 0 };
+  const money = () => c.clubs.map(t => t.cash);
+  const watch = () => { R.minCash = Math.min(R.minCash, ...money()); R.maxCash = Math.max(R.maxCash, ...money()); };
+  const inspect = () => {
+    R.checks++;
+    for (const t of c.clubs) {
+      R.sizes = [Math.min(R.sizes[0], t.players.length), Math.max(R.sizes[1], t.players.length)];
+      R.keepers = Math.min(R.keepers, t.players.filter(p => p.position === 'GK').length);
+      const owned = new Set(t.players.map(p => p.id));
+      if (t.lineup.length !== 11 || new Set(t.lineup).size !== 11 || t.lineup.some(id => !owned.has(id))) R.badLineups++;
+    }
+  };
+  const window = kind => {
+    if (!market) { if (c.market) c.market.window = null; return; }
+    if (kind === 'mid') openWindow(c, 'mid');
+    const before = c.transfers.length + c.market.window.offers.length;
+    const done = closeWindow(c).transfers;
+    R.windows.push({ kind, season: c.season, deals: done.length, value: done.reduce((n, t) => n + t.value, 0),
+      top: Math.max(0, ...done.map(t => t.value)) });
+    inspect(); watch(); positionsNow();
+  };
+  // Elencos por posição depois de cada janela: maior grupo e quantos passam do limite da IA.
+  const positionsNow = () => {
+    R.fwMax = Math.max(...c.clubs.map(t => t.players.filter(p => p.position === 'FW').length));
+    R.posMax.push(R.fwMax);
+    R.over = c.clubs.reduce((n, t) => n + Object.entries(MARKET.cap).filter(([role, cap]) => t.players.filter(p => p.position === role).length > cap).length, 0);
+  };
+  R.cash.push(money());
+  for (let season = 0; season < CHAIN_SEASONS; season++) {
+    if (season) window('pre');
+    const byId = new Map(c.clubs.map(t => [t.id, t]));
+    for (let r = 1; r <= 38; r++) {
+      c.round = r;
+      const matches = [];
+      for (const div of ['A', 'B']) for (const f of c.fixtures[div][r - 1]) {
+        const m = play(c, byId.get(f.home), byId.get(f.away), null, f);
+        matches.push(m);
+      }
+      payRound(c, matches);
+      if (r === MARKET.midRound - 1) { c.round = MARKET.midRound; window('mid'); }
+    }
+    c.round = 39;
+    archive(c);
+    watch();
+    R.cash.push(money());
+    if (season === CHAIN_SEASONS - 1) break;
+    nextSeason(c);
+    R.retired = c.history.reduce((n, h) => n + h.retired.length, 0);
+    if (!market && c.market) c.market.window = null;
+  }
+  inspect();
+  R.after = balance(c);
+  R.youth = c.youthSerial - R.retired;
+  R.career = c;
+  return R;
+}
+let chainCache = null;
+const chained = () => chainCache ??= Array.from({ length: chains }, (_, i) => ({
+  on: chain(hash(i, 71), true), off: chain(hash(i, 71), false) }));
 // ---------- seções ----------
 const sections = {
   liga() {
@@ -481,6 +555,39 @@ const sections = {
   },
 };
 
+sections.dinheiro = () => {
+  const runs = chained().map(r => r.on), flat = i => runs.flatMap(r => r.cash[i]);
+  const describe = list => `${fmt(Math.min(...list), 0)} / ${fmt(mean(list), 0)} / ${fmt(Math.max(...list), 0)}`;
+  add('caixa inicial mín/média/máx (R$ mi)', describe(flat(0)), 'informativo', null);
+  for (let i = 1; i <= CHAIN_SEASONS; i++) add(`  fim da temporada ${i}`, describe(flat(i)), '', null);
+  range('menor caixa em 5 temporadas (R$ mi)', Math.min(...runs.map(r => r.minCash)), 0.5, 100);
+  range('maior caixa em 5 temporadas (R$ mi)', Math.max(...runs.map(r => r.maxCash)), 150, 600);
+  range('caixa médio final ÷ inicial', mean(flat(CHAIN_SEASONS)) / mean(flat(0)), 1, 3, 2);
+  const values = base.clubs.flatMap(t => t.players.map(playerValue)).sort((a, b) => b - a);
+  add('valor do catálogo: maior / 10º / mediana', `${fmt(values[0], 0)} / ${fmt(values[9], 0)} / ${fmt(values[values.length >> 1], 1)}`, 'informativo', null);
+  range('maior valor do catálogo (R$ mi)', values[0], 80, 170, 0);
+};
+sections.mercado = () => {
+  const runs = chained(), on = runs.map(r => r.on), windows = on.flatMap(r => r.windows);
+  range('negócios por janela (média)', mean(windows.map(w => w.deals)), 15, 90);
+  add('  menor / maior janela', `${Math.min(...windows.map(w => w.deals))} / ${Math.max(...windows.map(w => w.deals))}`, '', null);
+  add('  1ª janela (elencos acima de 32)', mean(on.map(r => r.windows[0].deals)), '', null, 0);
+  add('volume por janela / maior negócio (R$ mi)', `${fmt(mean(windows.map(w => w.value)), 0)} / ${fmt(Math.max(...windows.map(w => w.top)), 0)}`, 'informativo', null);
+  range('menor elenco após as janelas', Math.min(...on.map(r => r.sizes[0])), MARKET.minSquad, MARKET.maxSquad, 0);
+  range('maior elenco após as janelas', Math.max(...on.map(r => r.sizes[1])), MARKET.minSquad, MARKET.maxSquad, 0);
+  range('menor número de goleiros', Math.min(...on.map(r => r.keepers)), 2, 8, 0);
+  add('maior grupo de atacantes: 1ª janela → última', `${fmt(mean(on.map(r => r.posMax[0])), 0)} → ${fmt(mean(on.map(r => r.posMax[r.posMax.length - 1])), 0)}`, 'informativo', null);
+  range('atacantes no maior elenco após 5 temporadas', Math.max(...on.map(r => r.fwMax)), 0, MARKET.cap.FW, 0);
+  range('posições acima do limite após 5 temporadas', Math.max(...on.map(r => r.over)), 0, 2, 0);
+  range('escalações com id fora do elenco', on.reduce((n, r) => n + r.badLineups, 0), 0, 0, 0);
+  range('jovens da base além das aposentadorias', Math.max(...on.map(r => r.youth - runs[on.indexOf(r)].off.youth)), -10, 3, 0);
+  const both = (key, list) => mean(list.map(r => r.after[key]));
+  add('desvio da força do XI: início', mean(on.map(r => r.before.sd)), 'informativo', null);
+  add('  após 5 temporadas sem / com mercado', `${fmt(both('sd', runs.map(r => r.off)))} / ${fmt(both('sd', on))}`, '', null);
+  range('desvio da força: com ÷ sem mercado', both('sd', on) / both('sd', runs.map(r => r.off)), .6, 1.15, 2);
+  add('5 mais fortes − 5 mais fracos: início', mean(on.map(r => r.before.gap)), 'informativo', null);
+  add('  após 5 temporadas sem / com mercado', `${fmt(both('gap', runs.map(r => r.off)))} / ${fmt(both('gap', on))}`, '', null);
+};
 const started = Date.now();
 console.log(`Simulador AppFoot · ${quick ? 'modo rápido' : 'modo completo'} · ${N.seasons} temporadas por liga`);
 for (const [name, run] of Object.entries(sections)) {

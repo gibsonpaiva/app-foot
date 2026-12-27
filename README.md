@@ -23,16 +23,27 @@ Abra o endereço **Local** do preview (normalmente `http://localhost:4173/`). **
 
 1. Em **Meus saves → Novo save**, dê um nome à carreira e toque em **Começar nova carreira**. Selecione um clube da **Série A** e toque em **Assumir clube**. O time já começa escalado em 4-4-2.
 2. Em **Elenco**, toque no titular no campo ou na lista **Titulares**. Antes do jogo, escolha **Ver perfil** para consultar estatísticas ou **Substituir** para abrir o banco. Na pausa e no intervalo, tocar no titular já abre o banco. Os reservas aptos da mesma posição aparecem primeiro; toque no nome de quem entra para efetivar a troca. Fechar a lista não altera o time. Antes da partida, mudar a **Formação** mantém os mesmos titulares. Se faltar, por exemplo, um atacante no 4-3-3, escolha pelo nome quem vai jogar ali e confira a perda de força antes de confirmar. **Cancelar** mantém o time anterior. Para usar um especialista do banco, toque no titular e escolha **Substituir** depois de confirmar o esquema. Se preferir refazer o time inteiro, **Escalação automática** escolhe pela força (overall e preparo), só nas posições naturais. Se faltar especialista apto, ela não altera nada. **Preparo**, ao lado, faz o mesmo pelos mais descansados: em cada posição escolhe o de maior preparo entre os que têm overall até 15 pontos abaixo do melhor. Em **Tática**, o botão **Esquemas salvos** abre a lista; ali, dê um nome à formação e à tática atuais e aplique depois quando quiser; a escalação não é guardada. Passando o mouse em **Elenco** na barra lateral aparece **Estatísticas**, com o top 10 de gols, assistências e médias do seu time (no celular, o link fica no topo do Elenco).
-3. Em **Início → Jogar rodada**, acompanhe placar e lances. Aos 45 minutos, o jogo para automaticamente. Toque em **Fazer substituições** para ajustar o time ou em **Iniciar 2º tempo** para seguir sem trocar ninguém. Se fizer trocas, volte ao placar para iniciar o segundo tempo. Nos demais minutos, você ainda pode usar **Pausar jogo → Escalação e tática**. **Acelerar a 4×** muda a velocidade, não as regras. Há torcida nos gols e apitos no intervalo (2) e no fim (3), sintetizados pelo navegador; **Som ligado/desligado** silencia. Em partida ao vivo, **Espaço** pausa o jogo. Se um titular seu se lesionar durante a partida, o jogo pausa e só continua depois que você trocar o lesionado (se houver troca e reserva disponíveis). No computador, as teclas **1**, **2**, **3** e **4** abrem Início, Elenco, Partidas e Classificação. O cartão da próxima partida mostra a posição do adversário na tabela.
+3. Em **Início → Jogar rodada**, acompanhe placar e lances. Aos 45 minutos, o jogo para automaticamente. Toque em **Fazer substituições** para ajustar o time ou em **Iniciar 2º tempo** para seguir sem trocar ninguém. Se fizer trocas, volte ao placar para iniciar o segundo tempo. Nos demais minutos, você ainda pode usar **Pausar jogo → Escalação e tática**. **Acelerar a 4×** muda a velocidade, não as regras. Há torcida nos gols e apitos no intervalo (2) e no fim (3), sintetizados pelo navegador; **Som ligado/desligado** silencia. Em partida ao vivo, **Espaço** pausa o jogo. Se um titular seu se lesionar durante a partida, o jogo pausa e só continua depois que você trocar o lesionado (se houver troca e reserva disponíveis). No computador, as teclas **1**, **2**, **3**, **4** e **5** abrem Início, Elenco, Partidas, Classificação e Mercado. O cartão da próxima partida mostra a posição do adversário na tabela.
 4. No apito final, o quadro **Gols e assistências** aparece logo abaixo do placar: cada gol traz minuto, clube, autor e quem deu o passe, quando houver, com a marca **pênalti**, **falta**, **de cabeça** ou **contra** quando for o caso. Ele também aparece no arquivo de rodadas. Gols anteriores à atualização não recebem assistências retroativas. **Partidas** mostra os confrontos e **Classificação** mostra tabela e artilharia de ambas as divisões. Depois da 38ª rodada, abra o balanço e escolha **Iniciar próxima temporada**. Se seu clube caiu, você precisa assumir um dos 20 da nova Série A para continuar a mesma carreira.
 
-**Cartão do jogador:** em **Elenco** (campo, listas e reservas), passe o mouse sobre um jogador no computador ou segure o dedo nele por meio segundo no celular. O cartão mostra posição, idade, geral, preparo, média e até duas características, com o efeito de cada uma. Soltar o dedo fecha o cartão sem acionar o jogador; um toque curto continua abrindo as ações de sempre. A lista completa de características está em **Ver perfil**.
+**Cartão do jogador:** em **Elenco** (campo, listas e reservas) e no **Mercado**, passe o mouse sobre um jogador no computador ou segure o dedo nele por meio segundo no celular. O cartão mostra posição, idade, geral, preparo, média, valor e até duas características, com o efeito de cada uma. Soltar o dedo fecha o cartão sem acionar o jogador; um toque curto continua abrindo as ações de sempre. A lista completa de características está em **Ver perfil**.
 
 **Notas e confrontos:** antes de jogar, cada jogador em **Elenco** mostra, sob o nome, uma barra verde de preparo com o percentual e **Média: nota** da temporada (`—` se ainda não tem nota). Durante a partida, a mesma linha mostra a nota do jogo. A nota vale pela **vaga em que o jogador atuou**: quem joga improvisado perde pontos, e gols sofridos pesam mais para goleiro e defensor. Perder um pênalti e marcar contra tiram pontos; defender um pênalti dá pontos ao goleiro. Durante a partida, abra **Atuação atual (0–10)** e toque no time para ver as notas minuto a minuto. Na pausa, o elenco mostra a nota provisória no lugar da média. Em **Classificação → Tabela**, toque no clube para ver os últimos três confrontos encerrados que você disputou contra ele, inclusive em outras temporadas. Se houver menos de três, aparecem apenas os existentes.
 
 **Para continuar**, use **Meus saves → Abrir save**. **Apagar** remove o save de vez, com confirmação, da nuvem e do aparelho (exige internet e a migração `supabase/04-apagar.sql`); outros aparelhos conectados deixam de listá-lo na próxima atualização da lista. Em **Arquivo de rodadas**, você pode consultar os confrontos, gols, notas e forças de uma rodada encerrada. **Salvo neste aparelho** indica que o navegador guardou o progresso, mas o envio ainda pode estar pendente. Aguarde **Sincronizado** antes de trocar de dispositivo. Em caso de conflito entre aparelhos, o original fica intacto e a versão divergente aparece na lista como cópia com `conflito` no nome.
 
 **Para jogar no PC e no celular**, espere **Sincronizado** no aparelho de origem e clique em **QR Code para celular** no canto inferior esquerdo. Escaneie com a câmera do celular, abra o endereço e toque em **Conectar e abrir meus saves**. Não é preciso digitar nada. Faça isso antes de criar um save no segundo aparelho. O QR Code permite acesso à biblioteca inteira, vale até 10 minutos e só pode ser usado uma vez; não compartilhe capturas de tela. Depois do primeiro vínculo, basta voltar pelo mesmo navegador e endereço. O código manual continua disponível como alternativa em **Meus saves**. Se perder um deles, gere novo código em outro que ainda tenha acesso. [Detalhes do pareamento e da recuperação](./supabase/README.md#3-criar-continuar-e-parear).
+
+## Mercado de transferências
+
+Abra a aba **Mercado** (tecla **5**). No topo ficam o seu **caixa** (em R$ milhões) e o dia da janela.
+
+- **Janelas:** depois da rodada 19 e, a partir da 2ª temporada, também antes da rodada 1. Cada uma tem **5 dias**. Toque em **Avançar dia** para os clubes negociarem e chegarem propostas. **Jogar rodada** fecha a janela, e os dias que faltam são resolvidos sozinhos.
+- **Comprar:** em **Buscar**, filtre, toque no jogador e faça a oferta. O clube aceita, recusa ou faz uma contraproposta; são até 3 ofertas por jogador na janela. Os principais custam mais, e o pedido cai um pouco nos últimos dias.
+- **Vender:** em **Vender**, toque em **Colocar à venda** e informe o preço. Isso aumenta a chance de receber proposta por ele; pedindo mais de 1,4 vez o valor, a chance não aumenta.
+- **Propostas:** chega no máximo uma por dia. **Aceitar**, **Recusar** ou **Contrapropor**; ela some ao avançar o dia.
+- **Limites:** elenco de 18 a 32 jogadores, com pelo menos 2 goleiros. Sem salários nem empréstimos. O dinheiro vem das vendas, das vitórias e empates e da posição no fim da temporada.
+- **Histórico:** mostra as transferências da temporada atual e da anterior.
 
 ## Como o resultado é decidido
 
@@ -52,6 +63,16 @@ O placar sai de uma simulação minuto a minuto, e a escalação pesa de verdade
 **Aviso:** colocar um jogador fora da posição, ou escalar um time cansado, derruba o rendimento de forma real. Antes de jogar, confira os avisos de improviso em **Elenco** e a barra de preparo de cada titular.
 
 Com isso, o favorito claro em casa vence de 55% a 66% das vezes, e times parelhos em casa vencem de 42% a 50%. Esses são números de projeto da simulação. A média de gols segue a da Série A de 2023 a 2025 (1,45 do mandante e 1,03 do visitante).
+
+### Novidades da build 6.1
+
+- Os times do computador compram para as posições que faltam e vendem o excesso: depois de uma janela, ninguém fica com mais de 5 goleiros, 12 defensores, 12 meias ou 9 atacantes. O seu elenco não tem esse limite.
+
+### Novidades da build 6.0
+
+- **Mercado de transferências:** compre e venda jogadores; os outros clubes também negociam entre si.
+- Cada clube tem caixa e cada jogador, um valor, que aparece no cartão.
+- Em saves antigos, a primeira janela abre depois da rodada 19; se você já passou dela, na temporada seguinte.
 
 ### Novidades da build 5.1
 
@@ -118,14 +139,14 @@ Os **participantes** são os das Séries A e B de **2025**. Os **elencos e idade
 |---|---|
 | `index.html`, `src/main.js`, `src/storage.js` | Entrada da página, inicialização e formato da carreira local antiga. |
 | `supabase/`, `src/cloud/` | [Instalação do banco e consultas SQL](./supabase/README.md); catálogo, RPCs, biblioteca privada e fila offline. |
-| `src/ui/`, `src/game/` | Tela Meus saves, arquivo de rodadas e telas de jogo; regras da escalação, partidas, calendário e temporadas. |
+| `src/ui/`, `src/game/` | Tela Meus saves, arquivo de rodadas e telas de jogo; regras da escalação, partidas, calendário, temporadas e mercado. |
 | `public/data/` | `league.json` é a origem do catálogo inicial instalado pelo seed SQL; `images/` contém recursos do app e `provenance/` registra a origem do snapshot. |
 | `scripts/data/` | Insumos de 2025, geração offline e importador opcional para desenvolvimento. |
 | `scripts/sim/` | Simulador do motor de partida e metas do Brasileirão real. |
 | `public/manifest.webmanifest`, `public/icons/`, `scripts/pwa/`, `vite.config.js` | Manifesto, ícones e geração do precache do build. |
 | `reference/` | Imagens de referência visual, fora da distribuição do jogo. |
 
-**Para conferir o equilíbrio das partidas**, rode o simulador (cerca de 3 min no modo completo, sem rede):
+**Para conferir o equilíbrio das partidas**, rode o simulador (cerca de 5 min no modo completo, sem rede):
 
 ```sh
 npm run sim

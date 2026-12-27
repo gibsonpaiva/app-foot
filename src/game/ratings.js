@@ -18,4 +18,5 @@ export function rateAppearance(s, p, merit) {
   p.ratingSumTenths = (p.ratingSumTenths ?? 0) + tenths;
   p.ratedGames = (p.ratedGames ?? 0) + 1;
   p.averageMatchRating = averageRating(p.ratingSumTenths, p.ratedGames);
+  p.recentRatings = [...(p.recentRatings ?? []), tenths].slice(-5); // o momento pesa no valor de mercado
 }

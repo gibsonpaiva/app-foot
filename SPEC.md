@@ -15,7 +15,7 @@ Para instalar e jogar a primeira rodada, siga o [README](./README.md). Esta espe
 
 **Ordem de desempate** (`src/game/league.js`): pontos → mais vitórias → maior saldo de gols → mais gols pró. Se **exatamente dois** ainda estiverem empatados, vale o saldo agregado dos confrontos diretos **já disputados**, sem peso extra para gol fora. Isso pode considerar apenas a ida durante a temporada. Com saldo direto zero, sem confronto ou com **três ou mais** empatados, comparam-se menos vermelhos, depois menos amarelos. Persistindo o empate, o motor ordena pelo **ID do clube como texto** (`pt-BR`), sem sorteio. Exemplo: um grupo de três empatados em pontos, vitórias, saldo e gols pró vai direto aos cartões; não há minitabela entre eles.
 
-**Diferenças para a CBF:** o AppFoot substitui o sorteio final por uma ordem estável de IDs. O agregado parcial é uma convenção para a tabela em andamento. O jogo conserva o formato A/B de 2025 nas temporadas futuras, sem descida da B para a C, competições paralelas nem atualização anual do regulamento. Há cinco substituições, mas não se controlam janelas de troca nem acréscimos. Consulte **Documentos → Regulamento** nas páginas oficiais de 2025: [CBF · Série A](https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a/2025?documento=Regulamento) e [CBF · Série B](https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-b/2025?documento=Regulamento).
+**Diferenças para a CBF:** o AppFoot substitui o sorteio final por uma ordem estável de IDs. O agregado parcial é uma convenção para a tabela em andamento. O jogo conserva o formato A/B de 2025 nas temporadas futuras, sem descida da B para a C, competições paralelas nem atualização anual do regulamento. Há cinco substituições, mas não se controlam as paradas para substituição nem acréscimos. Consulte **Documentos → Regulamento** nas páginas oficiais de 2025: [CBF · Série A](https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a/2025?documento=Regulamento) e [CBF · Série B](https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-b/2025?documento=Regulamento).
 
 ## Do vestiário ao apito final
 
@@ -87,10 +87,10 @@ Para instalar e jogar a primeira rodada, siga o [README](./README.md). Esta espe
 - **Esquemas salvos:** em **Elenco → Tática**, o botão **Esquemas salvos** (com a quantidade) abre um painel com a lista (**Aplicar** e **Apagar**) e o campo para salvar; aplicar ou salvar fecha o painel. Ali o técnico nomeia e guarda a **formação** e a **tática** (postura, marcação e ritmo) atuais, até 20 por carreira, com nome de 1 a 30 caracteres. Salvar com um nome já existente (sem diferenciar maiúsculas) atualiza esse esquema. **Aplicar** ajusta a tática na hora e muda a formação pelo fluxo normal: os titulares atuais continuam, e se faltar especialista na nova formação abre a janela para escolher quem improvisa. A escalação nunca é guardada. Os esquemas ficam em `presets` (`id`, `name`, `formation`, `tactics`) e `presetSerial` no estado da carreira, então acompanham o save na nuvem e entre aparelhos; saves antigos não têm o campo e começam sem esquemas. Só aplica no pré-jogo ou com a partida pausada.
 - **Posição do adversário:** no cartão da próxima partida (Início), o nome do adversário traz a posição dele na tabela da divisão, por exemplo "12º". Não aparece antes de ele ter disputado um jogo na temporada.
 - **Estatísticas do elenco** (`?tela=estatisticas`): top 10 do seu time na temporada em gols, assistências e melhores médias (mínimo de 3 jogos com nota, ou menos no começo da temporada). Na barra lateral, passar o mouse ou focar em **Elenco** abre **Estatísticas** ao lado; no celular e em telas de toque há um link **Estatísticas** no topo do Elenco. A tecla 2 continua abrindo o Elenco. Cada nome abre o perfil e mostra o cartão do jogador. As assistências passam a ser somadas por jogador (`assists`) a partir da build 5.5; em saves antigos, as anteriores não entram.
-- **Atalhos de navegação:** no teclado, **1** abre Início, **2** Elenco, **3** Partidas e **4** Classificação (também no teclado numérico). Não agem em campos de texto, com uma janela aberta, com Ctrl, Cmd, Alt ou Shift, ou antes de haver um clube escolhido. Sair da partida ao vivo por atalho pausa o relógio, como ao tocar na aba.
+- **Atalhos de navegação:** no teclado, **1** abre Início, **2** Elenco, **3** Partidas, **4** Classificação e **5** Mercado (também no teclado numérico). Não agem em campos de texto, com uma janela aberta, com Ctrl, Cmd, Alt ou Shift, ou antes de haver um clube escolhido. Sair da partida ao vivo por atalho pausa o relógio, como ao tocar na aba.
 - **Atalho de pausa:** durante a partida ao vivo, a tecla **Espaço** pausa o jogo e abre o banco de reservas, como o botão **Pausar jogo**. Não age em campos de texto, com a janela aberta ou em outras telas. Não retoma a partida.
 - **Sons:** gerados no navegador por Web Audio, sem arquivos de áudio: torcida a cada gol na partida do técnico, 2 apitos ao pausar no intervalo e 3 ao encerrar. O botão **Som ligado/desligado** fica nos controles da partida e a escolha é guardada neste aparelho (`appfoot.som`). O navegador só libera áudio após um toque; sem isso, o jogo segue mudo. Não altera simulação nem save.
-- **Cartão do jogador** (`playerCards` em `src/ui/app.js`, `playerCard` em `src/ui/squad.js`): aparece na tela Elenco (campo, listas de titulares e reservas) e na lista de reservas da troca. Com mouse ou foco de teclado abre na hora. No toque, só abre segurando 500 ms (mover o dedo mais de 10 px cancela), e soltar fecha o cartão sem abrir o perfil nem efetivar a troca. Mostra nome, posição, idade, Geral, Preparo, Média (nota ao vivo durante a partida; fora dela, a média da temporada; some após a temporada encerrada) e as duas primeiras características com o efeito. Rolagem, redimensionamento e **Esc** fecham; o cartão aberto pelo teclado acompanha a rolagem. A ficha (**Ver perfil**) lista todas as características com o efeito.
+- **Cartão do jogador** (`playerCards` em `src/ui/app.js`, `playerCard` em `src/ui/squad.js`): aparece na tela Elenco (campo, listas de titulares e reservas), na lista de reservas da troca, em Estatísticas e no Mercado, onde vale para jogadores de qualquer clube. Com mouse ou foco de teclado abre na hora. No toque, só abre segurando 500 ms (mover o dedo mais de 10 px cancela), e soltar fecha o cartão sem abrir o perfil nem efetivar a troca. Mostra nome, posição, idade, Geral, Preparo, Média (nota ao vivo durante a partida; fora dela, a média da temporada; some após a temporada encerrada), Valor de mercado (ver **Mercado de transferências**) e as duas primeiras características com o efeito. Rolagem, redimensionamento e **Esc** fecham; o cartão aberto pelo teclado acompanha a rolagem. A ficha (**Ver perfil**) lista todas as características com o efeito.
 - **Troca pelo titular:** o campo e a lista de titulares abrem as mesmas ações. No pré-jogo há **Ver perfil** e **Substituir**; na pausa, inclusive no intervalo, o toque abre diretamente os reservas aptos. A lista prioriza a posição natural do titular; se ele estiver improvisado, os especialistas da vaga vêm no grupo seguinte. Dentro de cada grupo, o desempate é por geral, preparo e nome. Escolher um nome confirma a troca; fechar não altera a escalação nem retoma o relógio. O comando **Escalação automática** continua separado no pré-jogo.
 - **Substituições:** até cinco por equipe na partida; quem saiu não volta e o expulso não pode ser substituído. O lesionado deixa de contribuir e pode ser trocado se restarem substituições. A IA (`aiChanges`) troca o lesionado na hora e tem momentos programados nos minutos 56, 65, 73, 80 e 85 (este só se o jogo não está empatado), uma troca por vez: nesses momentos escolhe o jogador de linha com menos preparo (improviso conta a mais) e só troca se o melhor reserva tiver ao menos 87% da força dele. No simulador dá cerca de 4,8 trocas por time, como no real. Depois do apito final, o motor volta aos titulares iniciais. Na passagem de rodada, o clube humano mantém o esquema final se os nomes iniciais couberem nele naturalmente ou em funções já exercidas na abertura ou no fim da partida; caso contrário, recupera o esquema inicial. Lesões e suspensões são cobertas com reservas naturais. Se faltar reposição, o titular indisponível continua identificado na prancheta para troca manual; o apito inicial exige onze nomes distintos e aptos e não refaz a seleção.
 - **Disciplina e recuperação:** três amarelos acumulados geram uma rodada de suspensão. Vermelho direto ou segundo amarelo no mesmo jogo expulsam e geram uma rodada; as punições por expulsão e pelo ciclo de três podem se somar. Lesões sorteiam de uma a quatro rodadas. Ao fim de cada jogo, desconta-se uma rodada de quem já começou fora; uma lesão ou pena nova não é abatida de imediato. O preparo recupera até 23 pontos (12 se o atleta ainda estiver lesionado), com teto de 100.
@@ -103,21 +103,22 @@ Para instalar e jogar a primeira rodada, siga o [README](./README.md). Esta espe
 
 ### Simulador e calibração
 
-`npm run sim` (`scripts/sim/calibrate.mjs`) roda o motor no Node, sem rede, sem alterar saves e fora do app. O modo completo simula 60 temporadas na liga, além de partidas controladas, e leva cerca de 3 min (varia com o computador).
+`npm run sim` (`scripts/sim/calibrate.mjs`) roda o motor no Node, sem rede, sem alterar saves e fora do app. O modo completo simula 60 temporadas na liga, além de partidas controladas, e leva cerca de 5 min (varia com o computador).
 
 | Comando | Efeito |
 |---|---|
 | `npm run sim` | Relatório completo, com cada métrica marcada `ok`, `FORA` ou `info`. |
 | `npm run sim -- --quick` | Amostras pequenas (6 temporadas), só para ver se algo saiu muito do lugar. |
-| `npm run sim -- --only=liga,placares` | Só as seções pedidas: `liga`, `placares`, `tempo`, `artilharia`, `volume`, `jogadas`, `disciplina`, `temporada`, `titular`, `favorito`, `improviso`, `preparo`, `tatica`, `caracteristicas`, `notas`. |
+| `npm run sim -- --only=liga,placares` | Só as seções pedidas: `liga`, `placares`, `tempo`, `artilharia`, `volume`, `jogadas`, `disciplina`, `temporada`, `titular`, `favorito`, `improviso`, `preparo`, `tatica`, `caracteristicas`, `notas`, `dinheiro`, `mercado`. |
 | `npm run sim -- --seed=7` | Outras sementes, para conferir que um ajuste não serve só para um sorteio. |
 
 - **Metas "real":** vêm de `scripts/sim/reference.json`, com médias da Série A de 2023 a 2025 (Adão Duque, [Dataset do Campeonato Brasileiro de Futebol](https://github.com/adaoduque/Brasileirao_Dataset), CC BY 4.0). A faixa aceita é o mínimo e o máximo das temporadas com uma folga. A posição dos amarelados usa só 2023 e 2024, porque 2025 quase não traz esse dado. `node scripts/sim/reference.mjs` regenera o arquivo (precisa de internet).
 - **Metas "projeto":** escolhas do jogo, sem dado real equivalente (favorito, improviso, preparo, tática, notas, vermelhos e características, entre outras). Lesões não têm dado real e aparecem só como informação.
 - **Seção `jogadas`:** escanteios por time, % dos gols de pênalti e % de gols contra têm meta real. As demais são de projeto: conversão de pênalti 72%–82%, gols de cabeça 13%–20%, conversão de falta direta 3%–9%, finalizações bloqueadas 18%–30% e na trave 1%–3%.
 - **Seção `caracteristicas`:** compara o mesmo time com e sem cada característica, com as mesmas sementes (todo lance consome os mesmos sorteios). Para a maioria, a meta é um ganho de 2 a 6 pontos percentuais na situação dela. Desarme tem meta de 2% a 6% menos finalizações do adversário, Resistência de 12% a 15% menos preparo gasto, e desarme + marcação juntos de 3% a 30% menos gols sofridos. A seção também confere que o overall continua mais importante (por exemplo, um jogador 70 com a característica produz menos que um 80 sem ela). Para as amostras de falta direta e pênalti, eles ficam mais frequentes.
+- **Seções `dinheiro` e `mercado`** (metas de projeto): encadeiam 5 temporadas com os 40 clubes na IA, com e sem mercado (3 sequências; 1 no `--quick`). `dinheiro` exige menor caixa entre R$ 0,5 e 100 mi, maior caixa entre R$ 150 e 600 mi, caixa médio final de 1 a 3 vezes o inicial e maior valor do catálogo entre R$ 80 e 170 mi. `mercado` exige 15 a 90 negócios por janela (média), elencos de 18 a 32 com pelo menos 2 goleiros, nenhuma escalação com jogador que saiu, jovens da base além das aposentadorias (comparando com a sequência sem mercado) entre −10 e 3 e desvio da força dos times de 0,6 a 1,15 vez o da sequência sem mercado.
 
-Resultado da execução completa da build 5.1: 103 metas `ok`, 0 `FORA`. Com outra semente (`--seed=1`), a queda de vitórias por um defensor 10 pontos pior fica em 1,2 pp, abaixo do mínimo de 1,5. Algumas metas reais (média de 2023 a 2025 e faixa aceita, de `reference.json`):
+Resultado da execução completa da build 6.0: 114 metas `ok`, 0 `FORA`. Com outra semente (`--seed=1`), a queda de vitórias por um defensor 10 pontos pior fica em 1,2 pp, abaixo do mínimo de 1,5. Algumas metas reais (média de 2023 a 2025 e faixa aceita, de `reference.json`):
 
 | Métrica | Real | Faixa aceita |
 |---|---|---|
@@ -130,6 +131,81 @@ Resultado da execução completa da build 5.1: 103 metas `ok`, 0 `FORA`. Com out
 
 **Limitação:** a IA joga em 4-4-2, o que favorece o 3-5-2 do usuário (ver **Formação**).
 
+## Mercado de transferências
+
+Regras em `src/game/market.js` (os números ajustáveis ficam no objeto `MARKET` e nas funções citadas); tela em `src/ui/market.js`. O dinheiro é em R$ milhões, com uma casa decimal. Não há salários, empréstimos nem recusa do jogador: quem decide são os clubes.
+
+### Valor do jogador (`playerValue`)
+
+`base × idade × promessa × posição × momento`. Não usa sorteio.
+
+- **Base:** `85 × e^(0,23 × (overall − 80))`.
+- **Idade:** até 21 anos, 1,25; 22–24, 1,15; 25–27, 1,05; 28, 1; de 29 a 36, 0,92, 0,82, 0,70, 0,58, 0,46, 0,35, 0,26 e 0,20; acima, 0,13. Goleiro com mais de 28 conta 2 anos a menos (mínimo 28).
+- **Promessa:** até 25 anos, `1 + 0,07 × (potencial − overall)`, no máximo 1,7.
+- **Posição:** GK 0,85; DF 0,92; MF 1; FW 1,08.
+- **Momento** (`momentum`, `performance`): `(1 + nota + ataque) × (0,92 + 0,14 × minutos/1200, com o último fator limitado a 1)`.
+  - **Nota:** `(nota média − 6,4) × 0,25`, de −0,2 a +0,3. A média combina 40% da temporada e 60% das últimas 5 (`recentRatings`).
+  - **Ataque** (não vale para goleiro): gols + 0,7 × assistências por 90 minutos (mínimo de 900 no divisor) menos o esperado da posição (DF 0,07; MF 0,22; FW 0,45), × 0,35, de −0,05 a +0,2.
+  - Nota e ataque só têm peso pleno com 8 jogos avaliados.
+  - A temporada atual ganha peso até 900 minutos. Antes disso vale, na parte restante, a última temporada encerrada (`p.seasons`, sem assistências), ou 1 se não houver.
+- **Limites:** acima de R$ 100 mi, só 30% do excedente conta; o resultado fica entre R$ 0,2 e 150 mi.
+
+### Caixa e premiação
+
+- **Caixa inicial** (`initialCash`, `team.cash`): `20 × 10^((m − 64) / 15)`, em que `m` é a média do overall dos 14 melhores do clube, limitado a R$ 15–220 mi.
+- **Por rodada** (`payRound`, todos os jogos das duas divisões): vitória R$ 0,4 mi na A e 0,2 na B; empate R$ 0,15 e 0,08 mi para cada time.
+- **Fim da temporada** (`paySeason`, chamado por `archive`): de R$ 20 mi (campeão) a 3 mi (20º) na A e de R$ 8 a 2 mi na B, em escala linear pela posição.
+- A premiação é a única receita além das vendas.
+
+### Janelas e dias
+
+- **Quando abre** (`openWindow`): quando a rodada passa a ser a 20 (`MARKET.midRound`, no fim de `tickMatch`) e no início de cada temporada a partir da 2ª (`nextSeason`; com clube rebaixado, depois de `chooseClub`). A 1ª temporada só tem a janela do meio.
+- **Dias:** 5 (`MARKET.days`). **Avançar dia** (`advanceDay`; no 5º o botão é **Encerrar janela**) expira as propostas sem resposta, roda a IA entre clubes e, se a janela continua, pode trazer uma proposta nova. O 1º dia já abre com essa chance.
+- **Jogar a rodada** (`startMatch` → `closeWindow`): a IA resolve o dia atual e os restantes, e a janela fecha.
+- Os sorteios usam um gerador próprio (`c.market.seed`, derivado de `c.seed` sem consumi-lo). Negociar não desloca o gerador das partidas.
+
+### IA entre clubes (`aiDay`)
+
+A IA age nos 39 clubes que não são o seu.
+
+- **Equilíbrio por posição** (`MARKET.target` e `MARKET.cap`): os clubes da IA procuram ter 3 goleiros, 9 defensores, 9 meias e 7 atacantes e não passam de 5, 12, 12 e 9. A compra pesa o que falta (cada jogador abaixo do desejado conta 3 pontos a favor, cada um acima conta 3 contra). No limite da posição, um reforço só entra se o pior dela for junto para o vendedor. Quem está acima do limite vende o excesso na própria janela, para clubes com vaga na posição, por até 50% do valor e nunca mais que um quinto do caixa do comprador. Propostas pelos seus jogadores só vêm de clubes com vaga na posição. Seu elenco não tem esse limite.
+- **Elenco acima de 32** (`sellSurplus`): vende a sobra aos poucos (excesso ÷ dias restantes), para um dos 3 clubes com vaga de nível mais próximo, por até 50% do valor (zero se o comprador não tem caixa).
+- **Reforço** (`reinforce`): a cada dia, cada clube tem 11% de chance (55% com caixa acima de R$ 220 mi, `MARKET.rich`) de buscar um nome para a posição que mais precisa (titular mais fraco e falta de gente), até 3 compras por janela; cada vendedor sofre no máximo 3 dessas compras. Gasta até 70% do caixa, só mira jogadores de até 33 anos e não compra quem já trocou de clube na temporada atual ou na anterior. O clube rico paga 15% de ágio, aceita quem está mais acima do nível do time, pode levar um dos 3 melhores do vendedor (os demais clubes não podem) e não compra de quem tem caixa de 70% do dele ou mais.
+- **Mínimo preservado:** a IA não vende num reforço se o clube ficar abaixo de GK 2, DF 5, MF 5 ou FW 3. Comprador com 32 jogadores envia uma sobra ao vendedor no mesmo negócio.
+
+### Comprar (`makeOffer`)
+
+- **Pedido do clube** (`asking`): valor × importância no elenco (3 melhores 1,4; até o 11º 1,2; até o 18º 1,08; demais 1; e 0,85 para quem está além do 24º num elenco com mais de 32) × variação fixa na janela de 0,95 a 1,05 × desconto do dia (0, 3, 6, 10 e 15%).
+- **Resposta:** oferta igual ou maior que o pedido (ou que a contraproposta) fecha na hora. A partir de 68% do pedido vem contraproposta; abaixo disso, recusa. São até 3 ofertas não aceitas por jogador na janela (`MARKET.attempts`); depois da 3ª, só dá para aceitar a última contraproposta, se houver.
+- **Recusa de venda:** o clube não vende se ficar abaixo de GK 2, DF 4, MF 3 ou FW 2 (`userFloor`) e encerra a conversa.
+- **Bloqueios sem gastar tentativa:** seu elenco com 32, oferta maior que o caixa ou vendedor que ficaria fora dos limites de elenco.
+
+### Vender (`setForSale`, `incoming`, `respondOffer`)
+
+- **À venda:** o preço (`player.forSale`) só se define com a janela aberta e permanece até a venda ou a retirada.
+- **Propostas:** no máximo uma por dia. Se há jogador seu à venda por até 1,4 × o valor, a chance de a proposta ser por um deles é 85%; fora esse sorteio (ou sem ninguém nessa condição), há 35% de chance de proposta por outro entre os 18 melhores. Quem trocou de clube na própria janela fica de fora. O comprador precisa de vaga e caixa, com preferência por times do nível do jogador.
+- **Quanto oferecem:** sem preço definido, de 90% a 115% do valor. Com preço até 1,05 × o valor, o próprio preço; acima disso, de 90% a 110% do valor, sem passar do preço.
+- **Resposta:** aceitar, recusar ou contrapropor. Contraproposta dentro do teto secreto do comprador fecha na hora. Até 25% acima do teto, ele sobe a proposta (meio-termo, sem passar do teto), por no máximo 2 vezes; na 3ª contraproposta acima do teto, ou além dos 25%, desiste. A proposta expira ao avançar o dia.
+
+### Limites de elenco
+
+Toda venda (`saleBlock`) exige que o vendedor fique com pelo menos 18 jogadores, 2 goleiros e 11 aptos (com um goleiro). Ninguém compra acima de 32. Elencos do catálogo acima de 32 continuam valendo: a IA vende a própria sobra na janela; no seu clube, só não dá para contratar até vender.
+
+### Depois da transferência
+
+O mesmo objeto do jogador muda de clube, com estatísticas, suspensão, lesão, preparo e temporadas anteriores. A escalação dos dois clubes é refeita; na sua, só a vaga de quem saiu é preenchida. `c.transfers` guarda as transferências da temporada atual e da anterior (a limpeza ocorre ao abrir uma janela), e é o que a aba **Histórico** mostra.
+
+### Tela
+
+Aba **Mercado** (tecla **5**): caixa, dia da janela e as seções **Buscar** (filtros de posição, geral mínimo, idade máxima, preço máximo e clube; 20 por página, sem o seu elenco), **Propostas**, **Vender** e **Histórico**. Com a janela fechada, a aba informa quando abre a próxima; a busca e o histórico continuam disponíveis, sem ações. Com a janela aberta, o **Início** mostra um aviso com o dia, o número de propostas e que jogar a rodada a encerra.
+
+### Salvamento, saves antigos e limitações
+
+- **Campos novos:** `team.cash`, `c.market`, `c.transfers`, `forSale` e `recentRatings` no jogador. `version` continua 1 e **o Supabase não muda** (sem SQL novo).
+- **Saves antigos:** recebem caixa e histórico vazio ao abrir (`ensureMarket`). A primeira janela abre depois da rodada 19; se o save já passou dela, na temporada seguinte. As últimas notas começam a ser guardadas a partir de agora.
+- **Save local** (`src/storage.js`): quando jogar a rodada fecha a janela, `c.market.closes` força a regravação da carreira inteira, e não só dos dois clubes em campo.
+- **Limitações:** artilharia e ranking usam o clube atual, com os gols somados dos dois; arquivos de rodadas (e `v_round_players`) mostram o jogador no clube daquela rodada; a súmula da rodada 19, depois da janela, mostra o ID no lugar do nome nas notas de quem saiu.
+
 ## Fim da temporada e envelhecimento
 
 Ao fechar a rodada 38, `round = 39` significa **edição encerrada**, não uma partida extra. O histórico guarda ano, clube do usuário, tabelas finais, campeões, artilheiros, promovidos e rebaixados. A troca de divisão e o envelhecimento acontecem **ao iniciar a temporada seguinte**, não ao abrir a tela de balanço.
@@ -141,7 +217,7 @@ Se o time do usuário caiu, ele passa à B sob controle da IA. A carreira e o hi
 | Evolução | Antes do aniversário, jogadores de linha até 27 anos e goleiros até 29 podem ganhar nota, limitada ao potencial. Minutos disputados contam até 2.400 na edição; até 22 anos há um bônus. Gols, finalizações, defesas, participação defensiva sem sofrer gol e cartões influenciam o crescimento e o declínio. O perfil registra os totais da carreira e até cinco edições anteriores. Crescimento não é garantido. |
 | Declínio | A partir de 30 anos na linha e 32 no gol, a nota pode cair conforme idade, utilização e sorteio. Entre as faixas, a nota permanece. O piso é 1. Todos envelhecem um ano. |
 | Aposentadoria | Depois do aniversário, o sorteio começa aos 34 anos na linha ou 36 no gol, com 12% e acréscimo de 10,5 pontos percentuais por ano. A saída é obrigatória aos 41/43, respectivamente. Cada aposentado dá lugar a um atleta simulado de 17–20 anos da mesma posição no clube; aposentados e promovidos da base ficam registrados no histórico. |
-| Reinício | Novo calendário, rodada 1, preparo 100 e lesões zeradas. Zeram estatísticas da edição e o ciclo de amarelos. **Suspensões já impostas continuam**. Moral volta a 50 e forma a zero. Histórico e elencos evoluídos permanecem. |
+| Reinício | Novo calendário, rodada 1, preparo 100 e lesões zeradas. Zeram estatísticas da edição e o ciclo de amarelos. **Suspensões já impostas continuam**. Moral volta a 50 e forma a zero. Histórico, elencos evoluídos e caixa permanecem. Abre a janela de transferências de pré-temporada. |
 
 ## Dados e campos
 
@@ -152,8 +228,8 @@ O snapshot é uma cópia de partida para **novas carreiras**. A composição é 
 | Edição (`public/data/league.json`) | `season`, `origin` (revisões e modelo), `importedAt` (nulo quando a data da coleta original é desconhecida), `label`, `source`, `homeGoals`, `awayGoals`, `clubs[]`. As médias-alvo de gols por jogo são **1,5263** do mandante e **0,9974** do visitante: 580 e 379 gols em 380 partidas da Série A de 2025. A fonte da B tem só 57 placares; usa-se a referência da A nos dois campeonatos. Não há garantia de que uma temporada simulada repita as médias. |
 | Clube | `id`, `division`, `name`, `short`, `color`, `crest`, `players[]`. `crest` mantém a referência local do catálogo. Na interface, os PNGs dos 40 clubes em `src/assets/crests/` têm prioridade por `id` estável, inclusive em saves antigos; sem arte conhecida, permanece o escudo do catálogo ou a sigla. |
 | Atleta | `id`, `name`, `position` (GK, DF, MF, FW), `age`, `overall`, `potential` (1–99), `source`, `confidence` (índice heurístico de 0 a 1); `traits` quando disponíveis, `photo` local no snapshot (silhueta). IDs `bf:` identificam linhas do patch, `sim:` reservas gerados na preparação e `base:` jogadores criados durante a carreira. |
-| Estado do clube e atleta | Clube: `formation`, `lineup`, `tactics`, `morale`, `form`, vitórias e cartões. Atleta: `fitness`, `injury`, `suspension`, ciclo de amarelos, minutos, aparições, gols, chutes, defesas, cartões e, em quem marcou contra, `ownGoals`. |
-| Estado da carreira | Uma cópia dos clubes e parâmetros da edição, `version: 1`, `clubId`, `season`, `round`, `fixtures` de A/B, `live`, `lastMatch`, `history`, `needsClub`, `seed` do gerador e `youthSerial`. Cada confronto tem `home`, `away` e `score` (nulo ou `[mandante, visitante]`). A partida em curso inclui minuto, pausa, lances, placar, posse (e a variação do jogo, `style`), chutes, escanteios (`corners`), escalações, quem já entrou, expulsões e trocas usadas; por atleta, a vaga em que atuou (`role`) e o minuto de entrada (`from`). |
+| Estado do clube e atleta | Clube: `formation`, `lineup`, `tactics`, `morale`, `form`, vitórias, cartões e `cash`. Atleta: `fitness`, `injury`, `suspension`, ciclo de amarelos, minutos, aparições, gols, chutes, defesas, cartões, `recentRatings` (últimas 5 notas, em décimos), em quem marcou contra `ownGoals` e, em quem está à venda, `forSale`. |
+| Estado da carreira | Uma cópia dos clubes e parâmetros da edição, `version: 1`, `clubId`, `season`, `round`, `fixtures` de A/B, `live`, `lastMatch`, `history`, `needsClub`, `seed` do gerador, `youthSerial`, `transfers` e, a partir da primeira janela, `market` (gerador próprio, contadores e a janela aberta, com propostas e conversas). Cada confronto tem `home`, `away` e `score` (nulo ou `[mandante, visitante]`). A partida em curso inclui minuto, pausa, lances, placar, posse (e a variação do jogo, `style`), chutes, escanteios (`corners`), escalações, quem já entrou, expulsões e trocas usadas; por atleta, a vaga em que atuou (`role`) e o minuto de entrada (`from`). |
 
 **Dados de desenvolvimento:** `scripts/data/generate.mjs` lê os insumos fixados em `scripts/data/inputs-2025.json`; `scripts/data/import.mjs` consulta a [API-Football v3](https://www.api-football.com/documentation-v3) somente fora do navegador. Consulta `teams`, `fixtures` e `players` paginado por clube, liga (71/72) e temporada. Para atleta transferido prevalecem minutos, depois aparições, depois ID textual do clube. A API não equivale a uma lista oficial de contratos. As médias da importação só consideram divisões com 380 resultados; sem divisão completa, volta-se à referência histórica. Comandos, destinos e direitos: [README](./README.md) e [CREDITS.md](./CREDITS.md).
 
@@ -187,4 +263,4 @@ Os bytes de escudos e retratos pertencem aos arquivos do app; o banco guarda ref
 
 - [Brasfoot-Next](https://github.com/Brasfoot-Next/brasfoot-next) é a referência de manager; o código do jogo não foi copiado. Atribuição da base adaptada (CC BY-SA 4.0), placares openfootball (CC0), versões, alterações e licenças estão em [CREDITS.md](./CREDITS.md), distribuído como `credits.txt`. A fonte de conferência dos participantes é a [RSSSF, Brasil 2025](https://www.rsssf.org/tablesb/braz2025.html).
 - Interface: barra inferior no celular, lateral no desktop e placar em destaque. Para manutenção, consulte as orientações oficiais de [barras de abas da Apple](https://developer.apple.com/design/human-interface-guidelines/tab-bars) e de [navegação do Material Design](https://m3.material.io/components/navigation-bar/overview). Os exemplos visuais locais em `reference/` não são ativos do app nem têm autoria oficial identificada no projeto.
-- **Pendente de conferência manual:** criar um save, jogar e pausar uma rodada, consultar o arquivo, abrir o cartão do jogador com mouse e com o dedo, reabrir em aparelho pareado e conferir a virada da edição e a escolha após rebaixamento. No iPhone, instalar pelo Safari, abrir online até concluir o precache e verificar a retomada offline e a atualização após fechar as abas. Esta atualização documental não foi testada no navegador nem no Supabase remoto.
+- **Pendente de conferência manual:** criar um save, jogar e pausar uma rodada, consultar o arquivo, abrir o cartão do jogador com mouse e com o dedo, reabrir em aparelho pareado e conferir a virada da edição e a escolha após rebaixamento. No iPhone, instalar pelo Safari, abrir online até concluir o precache e verificar a retomada offline e a atualização após fechar as abas. No mercado: jogar até a rodada 20, ofertar, contrapropor, pôr à venda, avançar os 5 dias, filtrar a busca e conferir a tela no celular. Esta atualização documental não foi testada no navegador nem no Supabase remoto.

@@ -5,6 +5,7 @@ import { nextFixture, schedule, standings } from './league.js';
 import { context, finishMatch, kickoff, lineupPower, playMinute, substitute } from './match.js';
 import { archive } from './season.js';
 import { captureLegacyRound, closeRoundRecord, prepareCloudState } from './record.js';
+import { closeWindow, ensureMarket, MARKET, openWindow, payRound } from './market.js';
 export { prepareCloudState, takeRoundRecords } from './record.js';
 export { nextFixture, standings } from './league.js';
 export { nextSeason, chooseClub } from './season.js';
@@ -53,7 +54,7 @@ export function createCareer(snapshot, clubId) {
     prepareXI(c, team, false);
   }
   c.fixtures = schedule(c);
-  return prepareCloudState(c);
+  return prepareCloudState(ensureMarket(c));
 }
 function managed(c) {
   if (c.needsClub) throw new Error('Escolha seu novo clube da Série A.');
@@ -190,7 +191,8 @@ export function startMatch(c) {
   const fixture = nextFixture(c);
   if (!fixture || fixture.score) throw new Error('Não há partida disponível nesta rodada.');
   requireReadyXI(team); // Antes de registrar a rodada ou preparar o adversário.
-  captureLegacyRound(c);
+  captureLegacyRound(c); // lê os elencos da rodada anterior antes de o mercado fechar
+  closeWindow(c);
   c.live = kickoff(c, teamsFor(c, fixture));
   return c.live;
 }
@@ -247,6 +249,7 @@ export function tickMatch(c) {
     beforePoints: before.pts, afterPoints: after.pts };
   c.lastMatch = copy(m);
   c.round++;
+  payRound(c, matches);
   if (c.round === 39) archive(c);
   else for (const team of c.clubs) {
     const human = team.id === c.clubId;
@@ -254,5 +257,6 @@ export function tickMatch(c) {
     prepareXI(c, team, human, human);
   }
   closeRoundRecord(c, matches);
+  if (c.round === MARKET.midRound) openWindow(c, 'mid');
   return c.lastMatch;
 }

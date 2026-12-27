@@ -1,6 +1,8 @@
 import './styles.css';
 import './library.css';
 import { createCareer, startMatch, tickMatch, forcedSubs, autoLineup, restedLineup, savePreset, deletePreset, applyPresetTactics, previewFormation, confirmFormation, setFormation, swapPlayer, setTactic, nextSeason, chooseClub } from '../game/index.js';
+import { ensureMarket, findPlayer, negotiation, makeOffer, setForSale, offers, respondOffer, advanceDay } from '../game/market.js';
+import { marketView, offerSheet, counterSheet, sellSheet, freshMarket, parseAmount, readFilters } from './market.js';
 import { h,n,pad,club,icon,brand,href,link,button,heading,empty,badge } from './kit.js';
 import { duelsAgainst,latestThree } from '../game/duels.js';
 import { picker,home,agenda,classification,seasonView,careerView,duelSheet,duelList } from './league.js';
@@ -10,7 +12,7 @@ import { soundOn,setSound,unlockAudio,whistle,goalCheer } from '../audio.js';
 import { matchView,pauseSheet,updateMatch,installView } from './match.js';
 
 const mounts=new WeakMap();
-const primary=[['inicio','Início'],['elenco','Elenco'],['partidas','Partidas'],['classificacao','Classificação']];
+const primary=[['inicio','Início'],['elenco','Elenco'],['partidas','Partidas'],['classificacao','Classificação'],['mercado','Mercado']];
 const secondary=[['carreira','Carreira'],['historico','Histórico'],['instalar','Instalar app']];
 const titles=Object.fromEntries([...primary,...secondary,['clubes','Escolha de clube'],['ao-vivo','Partida ao vivo'],['resumo','Súmula'],['perfil','Perfil'],['estatisticas','Estatísticas'],['temporada','Fim de temporada']]);
 const group={clubes:'inicio',perfil:'elenco',estatisticas:'elenco','ao-vivo':'partidas',resumo:'partidas',temporada:'historico'};
@@ -94,7 +96,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   const controller=new AbortController(), opts={signal:controller.signal};
   let c=career, page='', selected=null, sheet='', timer=null, fast=false, resetting=false, disposed=false;
   let warning=storageWarning, feedback='', error=false, pending=Promise.resolve(), deferredInstall=null, trigger=null;
-  let formationDraft=null, sheetPlayer=null;
+  let formationDraft=null, sheetPlayer=null, sheetMarket=null, marketUi=freshMarket();
   const at=()=>new URL(location.href), q=()=>at().searchParams, mine=()=>club(c,c?.clubId);
   const wanted=()=>q().get('tela') || 'inicio';
   function allowed(requested) {
@@ -108,8 +110,8 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   root.innerHTML='<a class="skip" href="#af-main">Pular para o conteúdo</a><div data-frame></div><dialog class="sheet" aria-labelledby="sheet-title"></dialog><div class="sr" aria-live="polite" aria-atomic="true" data-announcer></div>';
   const $=s=>root.querySelector(s), dialog=$('dialog'), frame=$('[data-frame]');
   const cards=playerCards(root,id=>{
-    const t=mine(), p=t?.players.find(x=>String(x.id)===id);
-    return p?playerCard(c,t,p):'';
+    const found=c&&findPlayer(c,id);
+    return found?playerCard(c,found.club,found.player):'';
   },controller.signal);
   function alerts() {
     const host=$('[data-alerts]');
@@ -155,7 +157,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   }
   function navigation(items,label,cls='') {
     return `<nav class="${cls}" aria-label="${label}">${items.map(([key,text])=>{
-      const current=(group[page]||page)===key, disabled=(!c||c.needsClub)&&['elenco','partidas','classificacao',...(!c?['historico']:[])].includes(key);
+      const current=(group[page]||page)===key, disabled=(!c||c.needsClub)&&['elenco','partidas','classificacao','mercado',...(!c?['historico']:[])].includes(key);
       const item=disabled?`<span class="nav-disabled" aria-disabled="true">${icon(key==='historico'?'history':key)}${text}</span>`:`<a data-nav href="${href(key)}" ${current?'aria-current="page"':''}>${icon(key==='historico'?'history':key)}<span>${text}</span></a>`;
       // Só na barra lateral: passar o mouse (ou focar) em Elenco abre o atalho para Estatísticas ao lado.
       if (disabled||key!=='elenco'||cls!=='nav-list') return item;
@@ -169,6 +171,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
       case 'partidas': return agenda(c,q());
       case 'classificacao': return classification(c,q());
       case 'elenco': return squad(c,mine());
+      case 'mercado': return marketView(c,marketUi);
       case 'estatisticas': return statistics(c,mine());
       case 'perfil': return profile(c,mine(),q().get('atleta'));
       case 'resumo': case 'ao-vivo': return matchView(c,page==='ao-vivo',fast)+(cloud&&page==='resumo'?`<div class="actions">${button('library','Consultar rodadas em Meus saves')}</div>`:'');
@@ -199,7 +202,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   }
   function closeSheet(restore=true) {
     cards.hide();
-    const was=sheet;sheet='';formationDraft=null;sheetPlayer=null;
+    const was=sheet;sheet='';formationDraft=null;sheetPlayer=null;sheetMarket=null;
     if (dialog.open) dialog.close();
     if (restore && was) {
       const target=trigger&&frame.querySelector(trigger);
@@ -222,14 +225,16 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
     cards.hide();
     const source=keyOf(opener||document.activeElement)||trigger;
     const isPlayer=type==='player'||type==='reserves';
-    const body=type==='duels'?duelSheet(c,data):isPlayer?playerSheet(c,mine(),data,type==='reserves'):type==='formation'?formationSheet(mine(),data):type==='bench'?pauseSheet(c):type==='presets'?presetSheet(c):`<span class="kicker">Dados deste dispositivo</span><h2 id="sheet-title">Apagar a carreira?</h2><p>Ao confirmar, você perde o elenco, os resultados e o histórico desta carreira. Essa ação não pode ser desfeita.</p><div class="sheet-actions">${button('cancel','Manter carreira','btn primary','autofocus')}${button('confirm-reset','Apagar e recomeçar','btn danger')}</div>`;
+    const marketBody={offer:offerSheet,counter:counterSheet,sell:sellSheet}[type];
+    const body=marketBody?marketBody(c,data):type==='duels'?duelSheet(c,data):isPlayer?playerSheet(c,mine(),data,type==='reserves'):type==='formation'?formationSheet(mine(),data):type==='bench'?pauseSheet(c):type==='presets'?presetSheet(c):`<span class="kicker">Dados deste dispositivo</span><h2 id="sheet-title">Apagar a carreira?</h2><p>Ao confirmar, você perde o elenco, os resultados e o histórico desta carreira. Essa ação não pode ser desfeita.</p><div class="sheet-actions">${button('cancel','Manter carreira','btn primary','autofocus')}${button('confirm-reset','Apagar e recomeçar','btn danger')}</div>`;
     if (sheet) closeSheet(false);
-    trigger=source;sheet=type;formationDraft=type==='formation'?data:null;sheetPlayer=isPlayer?data:null;
+    trigger=source;sheet=type;formationDraft=type==='formation'?data:null;sheetPlayer=isPlayer?data:null;sheetMarket=marketBody?data:null;
+    dialog.classList.toggle('market-sheet',Boolean(marketBody));
     dialog.classList.toggle('player-sheet',isPlayer);
     dialog.innerHTML=`<div class="handle" aria-hidden="true"></div>${button('cancel',icon('close'),'sheet-close','aria-label="Fechar painel"')}${body}<p data-sheet-error role="alert"></p>`;
     dialog.showModal();
     positionPlayerSheet();
-    const focus=type==='presets'?'[data-act="preset-apply"]:enabled':type==='reserves'?'[data-act="bring-in"]':type==='player'?'[data-act="pick-reserve"]:enabled, a[data-nav]':type==='formation'?'select':type==='bench'?(c.live.halftime?'a[data-nav]':'[data-act="resume"]'):'[data-act="cancel"][autofocus]';
+    const focus=marketBody?'input, [data-act="market-accept-counter"]':type==='presets'?'[data-act="preset-apply"]:enabled':type==='reserves'?'[data-act="bring-in"]':type==='player'?'[data-act="pick-reserve"]:enabled, a[data-nav]':type==='formation'?'select':type==='bench'?(c.live.halftime?'a[data-nav]':'[data-act="resume"]'):'[data-act="cancel"][autofocus]';
     (dialog.querySelector(focus)||dialog.querySelector('.sheet-close')).focus({preventScroll:true});
     dialog.scrollTop=0;
   }
@@ -265,17 +270,35 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
     if (plan.lineup) apply(()=>confirmFormation(c,plan,[]),done);
     else openSheet('formation',trigger,plan);
   }
+  // Uma recusa ou contraproposta mantém o painel aberto, já atualizado.
+  function sendOffer(amount) {
+    const target=sheetMarket;
+    let result;
+    apply(()=>{result=makeOffer(c,target.playerId,amount);},'');
+    if (result.status==='accepted') {closeSheet();notify(result.message);return;}
+    openSheet('offer',null,target);
+    dialog.querySelector('[data-sheet-error]').textContent=result.message;
+  }
+  function answerOffer(offerId,answer,amount) {
+    const offer=offers(c).find(o=>String(o.id)===offerId);
+    if (!offer) throw new Error('Esta proposta não está mais disponível.');
+    let result;
+    apply(()=>{result=respondOffer(c,offer.id,answer,amount);},'');
+    if (sheet) closeSheet();
+    notify(result.message);
+  }
   function teamFrom(list,id) {const item=list?.find(x=>String(x.id)===id);if(!item)throw new Error('O registro selecionado não está disponível.');return item;}
   async function action(el) {
     const a=el.dataset.act, v=el.dataset.value;
     unlockAudio();
-    if (writeBlocked && ['sign','kick','resume','auto','rested','preset-apply','preset-delete','formation','tactic','season','bring-in'].includes(a)) throw new Error('Reabra a última gravação para voltar a jogar.');
+    if (writeBlocked && ['sign','kick','resume','auto','rested','preset-apply','preset-delete','formation','tactic','season','bring-in','market-advance','market-accept-counter','offer-accept','offer-reject','sell-remove'].includes(a)) throw new Error('Reabra a última gravação para voltar a jogar.');
     switch(a) {
       case 'dismiss': notify('');break;
       case 'pick': selected=teamFrom((c||snapshot).clubs,el.dataset.id).id;render();frame.querySelector('[data-act="sign"]')?.focus();break;
       case 'sign': {
         const t=(c||snapshot).clubs.find(t=>t.id===selected&&t.division==='A');if(!t)throw new Error('Escolha um clube da Série A.');
         if(c?.needsClub) chooseClub(c,t.id);else if(!c)c=createCareer(snapshot,t.id);else return;
+        ensureMarket(c);marketUi=freshMarket();
         selected=null;persist();go('inicio',{},true);break;
       }
       case 'kick': if(!c.live)startMatch(c);fast=false;persist();go('ao-vivo');run();break;
@@ -319,6 +342,32 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
         frame.querySelector(`button[data-act="starter"][data-id="${CSS.escape(String(incoming.id))}"][data-origin="${origin==='lista'?'lista':'campo'}"]`)?.focus({preventScroll:true});
         break;
       }
+      case 'market-tab': marketUi.tab=v;render();break;
+      case 'market-prev': case 'market-next':
+        marketUi.page+=a==='market-next'?1:-1;render();
+        frame.querySelector('.market-results')?.scrollIntoView({block:'nearest'});
+        break;
+      case 'market-clear': marketUi.filters=freshMarket().filters;marketUi.page=1;render();break;
+      case 'market-advance': {
+        if (page!=='mercado') return;
+        let result;
+        apply(()=>{result=advanceDay(c);},'');
+        const count=(list,one,many)=>list.length?` · ${list.length} ${list.length===1?one:many}`:'';
+        notify((result.closed?'Janela encerrada':`Dia ${result.day} de 5`)+count(result.transfers,'negócio','negócios')+(result.closed?'':count(result.offers,'proposta nova','propostas novas'))+'.');
+        break;
+      }
+      case 'market-player': if (page==='mercado') openSheet('offer',el,{playerId:el.dataset.id});break;
+      case 'market-accept-counter': {
+        if (sheet!=='offer'||!dialog.open) return;
+        const {counter}=negotiation(c,sheetMarket.playerId);
+        if (counter!=null) sendOffer(counter);
+        break;
+      }
+      case 'offer-accept': if (page==='mercado') answerOffer(el.dataset.id,'accept');break;
+      case 'offer-reject': if (page==='mercado') answerOffer(el.dataset.id,'reject');break;
+      case 'offer-counter': if (page==='mercado') openSheet('counter',el,{offerId:el.dataset.id});break;
+      case 'market-sell': if (page==='mercado') openSheet('sell',el,{playerId:el.dataset.id});break;
+      case 'sell-remove': if (page==='mercado') apply(()=>setForSale(c,el.dataset.id,null),'Jogador retirado da venda.');break;
       case 'auto':
         if (sheet==='formation') finishFormation('auto');
         else apply(()=>autoLineup(c),'Escalação automática aplicada.');
@@ -359,7 +408,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
       case 'confirm-reset': {
         if(cloud||sheet!=='reset'||!dialog.open||resetting) return;
         resetting=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
-        try {await pending;await onReset();if(disposed)return;c=null;selected=null;fast=false;go('clubes',{},true);} finally {resetting=false;dialog.querySelectorAll('button').forEach(b=>b.disabled=false);}
+        try {await pending;await onReset();if(disposed)return;c=null;selected=null;fast=false;marketUi=freshMarket();go('clubes',{},true);} finally {resetting=false;dialog.querySelectorAll('button').forEach(b=>b.disabled=false);}
         break;
       }
       case 'install': if(deferredInstall){const event=deferredInstall;deferredInstall=null;await event.prompt();await event.userChoice;if(!disposed)render();}break;
@@ -387,6 +436,32 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
       } catch(err){failed(err);}
       return;
     }
+    if (form.matches('[data-form="market-search"]')) {
+      e.preventDefault();
+      if (leaving||resetting) return;
+      try {
+        marketUi.filters=readFilters(new FormData(form));marketUi.page=1;
+        feedback='';render();
+      } catch(err){failed(err);}
+      return;
+    }
+    if (form.matches('[data-form="offer"],[data-form="counter"],[data-form="sell"]')) {
+      e.preventDefault();
+      if (leaving||resetting||!sheetMarket||!dialog.open) return;
+      try {
+        if (writeBlocked) throw new Error('Reabra a última gravação para voltar a jogar.');
+        const amount=parseAmount(new FormData(form).get('amount'));
+        if (form.dataset.form==='offer') sendOffer(amount);
+        else if (form.dataset.form==='counter') answerOffer(sheetMarket.offerId,'counter',amount);
+        else {
+          const {playerId}=sheetMarket;
+          apply(()=>setForSale(c,playerId,amount),'');
+          closeSheet();
+          notify('Jogador colocado à venda.');
+        }
+      } catch(err){failed(err);}
+      return;
+    }
     if (form.matches('[data-form="formation"]')) {
       e.preventDefault();
       if (leaving||resetting||!formationDraft) return;
@@ -411,10 +486,10 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
     if (e.repeat) return;
     pause();render();openSheet('bench',frame.querySelector('[data-act="resume"]'));
   },opts);
-  // Teclas 1 a 4 abrem as abas principais (Início, Elenco, Partidas, Classificação), na ordem do menu.
+  // Teclas 1 a 5 abrem as abas principais (Início, Elenco, Partidas, Classificação, Mercado), na ordem do menu.
   // Não agem em campos de texto, com uma janela aberta, com tecla modificadora ou sem clube escolhido.
   document.addEventListener('keydown',e=>{
-    const tab=/^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
+    const tab=/^(?:Digit|Numpad)([1-5])$/.exec(e.code)?.[1];
     if (!tab||e.key!==tab||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.repeat||e.target.closest?.('input,select,textarea,[contenteditable]')) return;
     if (!c||c.needsClub||dialog.open||leaving||resetting||disposed) return;
     e.preventDefault();
@@ -430,6 +505,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   window.addEventListener('appinstalled',()=>{deferredInstall=null;if(page==='instalar')render();},opts);
   function unmount() {if(disposed)return;pause();disposed=true;controller.abort();closeSheet(false);root.replaceChildren();root.classList.remove('appfoot');mounts.delete(root);}
   mounts.set(root,unmount);
+  if (c) try {ensureMarket(c);} catch(e) {warning??=message(e);}
   pause();enter();
   return unmount;
 }

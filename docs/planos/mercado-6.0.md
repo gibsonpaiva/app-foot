@@ -1,6 +1,6 @@
 # Plano: mercado de transferências (build 6.0)
 
-Status: **aprovado no desenho, ainda não executado.** Para retomar, peça "executar o plano do mercado". A execução deve ser dividida em agentes: um para o motor (tarefas 1 a 4), outro para a interface (tarefa 5), e um revisor independente no fim.
+Status: executado na build 6.0.
 
 ## Problema
 Hoje o elenco de cada clube só muda com aposentadorias e base. Não há dinheiro, valor de jogador nem negociação.

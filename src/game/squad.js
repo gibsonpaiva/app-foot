@@ -25,6 +25,7 @@ export function resetStats(p) {
     yellows: 0, reds: 0, yellowCycle: 0, shutoutMinutes: 0,
     matchRating: null, averageMatchRating: null, ratedGames: 0, ratingSumTenths: 0 });
   delete p.ownGoals; // só existe em quem marcou contra
+  delete p.recentRatings;
 }
 export function initializePlayer(p) {
   resetStats(p);

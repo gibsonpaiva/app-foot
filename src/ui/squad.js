@@ -2,7 +2,8 @@ import { activePlayer, roleFit, slots } from '../game/squad.js';
 import { currentRating } from '../game/match.js';
 import { formatRating as grade, ratingExplanation } from '../game/ratings.js';
 import { playerTotals } from '../game/season.js';
-import { sectors,h,n,pad,icon,href,link,button,tag,empty,heading,panel,stat,portrait } from './kit.js';
+import { playerValue } from '../game/market.js';
+import { sectors,h,n,pad,icon,href,link,button,tag,empty,heading,panel,stat,portrait,money } from './kit.js';
 const positions={GK:'Goleiro',DF:'Defensor',MF:'Meio-campista',FW:'Atacante'};
 const codes={GK:'GOL',DF:'DEF',MF:'MEI',FW:'ATA'};
 // Nome e efeito de cada característica na partida (cartão do jogador e ficha).
@@ -57,8 +58,8 @@ function pitch(t,side,roles) {
 // Ao vivo vale a nota atual; fora da partida, a média da temporada. Encerrada a temporada, não há nota.
 function ratingValue(c,t) {
   const m=c.live;
-  if (m) {
-    const i=m.sides.findIndex(side=>side.id===t.id);
+  const i=m ? m.sides.findIndex(side=>side.id===t.id) : -1;
+  if (i>=0) { // clube fora desta partida (cartão do mercado) cai na média da temporada
     const stats=new Map((m.sides[i]?.stats ?? []).map(s=>[s.id,s]));
     return p=>currentRating(m,i,stats.get(p.id),p.position);
   }
@@ -74,6 +75,7 @@ export function playerCard(c,t,p) {
   const rating=ratingValue(c,t);
   const facts=[['Geral',n(p.overall)],['Preparo',fitness(p)+'%']];
   if (rating) facts.push(['Média',grade(rating(p))]);
+  facts.push(['Valor',money(playerValue(p))]);
   return `<strong class="pc-name">${h(p.name)}</strong><span class="pc-sub">${h(positions[p.position])} · ${n(p.age)} anos</span><dl class="pc-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${h(value)}</dd></div>`).join('')}</dl>`+
     (p.traits?.length?traitList(p.traits.slice(0,2)):'<span class="pc-sub">Sem características registradas</span>');
 }

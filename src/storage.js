@@ -76,7 +76,8 @@ export async function openCareer() {
   }
   // CAS de revisão na MESMA transação da gravação: uma segunda aba não deve
   // substituir a carreira ou ressuscitar um save apagado em outra janela.
-  const tagOf = c => `${c.clubId}/${c.season}/${c.round}`;
+  // O fechamento do mercado muda elencos fora dos dois clubes em campo: exige uma base nova.
+  const tagOf = c => `${c.clubId}/${c.season}/${c.round}/${c.market?.closes ?? 0}`;
   let baseTag = career ? tagOf(career) : null;
   let tail = Promise.resolve();
   function write(record) {

@@ -64,9 +64,10 @@ function roundImpact(c,m) {
   const rank=beforeRank!=null?`${n(beforeRank)}º → ${n(afterRank)}º`:`${n(afterRank)}º${m.round===1?' (estreia)':''}`;
   return panel('Rodada encerrada','Impacto na classificação',`<dl class="metrics">${stat('Posição',rank)}${stat('Pontos',`${n(beforePoints)} → ${n(afterPoints)} (+${n(afterPoints-beforePoints)})`)}</dl>`,link('classificacao','Ver tabela','text-link'));
 }
-function appearanceRatings(m, teams) {
+function appearanceRatings(m, teams, clubs=[]) {
   const panels = (m.sides ?? []).map((side,i) => {
-    const players = new Map((teams[i]?.players ?? []).map(p => [p.id, p.name]));
+    // Quem foi vendido depois do jogo já está em outro clube: o nome vem de qualquer elenco.
+    const players = new Map([...clubs.flatMap(t => t.players ?? []), ...(teams[i]?.players ?? [])].map(p => [p.id, p.name]));
     const rows = (side.stats ?? []).filter(s => s.minutes > 0);
     if (!rows.some(s => Number.isFinite(s.matchRating))) return '';
     return `<h3>${h(teams[i]?.name)}</h3><div class="table-scroll"><table><thead><tr><th>Atleta</th><th>Minutos</th><th>Nota (0–10)</th></tr></thead><tbody>${rows.map(s => `<tr><th scope="row">${h(players.get(s.id) ?? s.id)}</th><td>${n(s.minutes)}′</td><td>${formatRating(s.matchRating)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -82,7 +83,7 @@ export function matchView(c,live,fast) {
     `<section class="scorecard"><header><span class="edition">${icon('signal')} SINAL DE CAMPO</span><span data-clock class="live-clock">${clock(m)}</span></header><div class="score-line">${side(0,'Mandante')}<strong data-score aria-label="Placar">${scoreboard(m)}</strong>${side(1,'Visitante')}</div><progress data-time max="90" value="${n(m.minute)}" aria-label="Minutos disputados"></progress><div class="score-bottom"><span>00′</span><b>SÉRIE A / ${n(m.season)}</b><span>90′</span></div></section>`+
     (live ? '' : goalSummary(m,new Map(teams.filter(Boolean).map(t => [t.id,t]))))+
     (live ? `<div class="actions match-controls">${button(m.paused?'resume':'pause',m.paused?`${icon('play')} ${m.halftime?'Iniciar 2º tempo':'Retomar'}`:`${icon('pause')} Pausar jogo`,'btn primary',m.paused&&forcedSubs(c).length?'disabled':'')}${m.paused?button('bench',`${icon('pitch')} Banco de reservas`):''}${button('speed',`${icon('fast')} ${fast?'Voltar a 1×':'Acelerar a 4×'}`,'btn',`aria-pressed="${fast}"`)}${button('sound',`${soundOn()?'Som ligado':'Som desligado'}`,'btn',`aria-pressed="${soundOn()}"`)}</div>` : `<div class="callout">${icon('trophy')}<div><span class="kicker">Nome do jogo</span><h2>${h(m.mvp||'Sem destaque registrado')}</h2></div>${link(c.round===39?'temporada':'inicio',(c.round===39?'Balanço da temporada':'Próxima rodada')+' '+icon('arrow'),'btn primary')}</div>`)+
-    (live?liveRatings(m,teams):roundImpact(c,m)+appearanceRatings(m,teams))+
+    (live?liveRatings(m,teams):roundImpact(c,m)+appearanceRatings(m,teams,c.clubs))+
     `<div class="overview match-grid">${panel('Números do jogo','Frente a frente',`<div data-stats>${stats(m)}</div>`,`<span class="fine">${h(teams[0]?.short)} / ${h(teams[1]?.short)}</span>`)}${panel('Minuto a minuto','Linha do tempo',`<div data-feed>${events(m)}</div>`)}</div>`;
 }
 export function pauseSheet(c) {

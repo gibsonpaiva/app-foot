@@ -3,6 +3,7 @@ import { academy, clamp, prepareXI, random, resetStats } from './squad.js';
 import { schedule } from './league.js';
 import { lineupPower, production } from './match.js';
 import { captureLegacyRound, leagueSnapshot, playerTotals, prepareCloudState } from './record.js';
+import { openWindow, paySeason } from './market.js';
 export { bestPlayers, playerTotals } from './record.js';
 
 function closePlayerSeason(p, year, overall) {
@@ -15,6 +16,7 @@ function closePlayerSeason(p, year, overall) {
 // Registra a edição encerrada antes da troca de divisão e do zeramento dos atletas.
 export function archive(c) {
   const { tables, topScorers, bestPlayers } = leagueSnapshot(c);
+  paySeason(c, tables);
   c.history.push({ season: c.season, clubId: c.clubId, coachResults: currentCoachResults(c), tables, topScorers, bestPlayers,
     champions: { A: tables.A[0].id, B: tables.B[0].id }, promoted: tables.B.slice(0, 4).map(r => r.id),
     relegated: tables.A.slice(-4).map(r => r.id), retired: [], graduates: [] });
@@ -76,7 +78,7 @@ export function nextSeason(c) {
   c.round = 1;
   c.live = null;
   c.lastMatch = null;
-  return prepareCloudState(c);
+  return openWindow(prepareCloudState(c), 'pre'); // com needsClub, abre depois de chooseClub
 }
 export function chooseClub(c, id) {
   if (!c.needsClub || c.live) throw new Error('Não há troca de clube pendente.');
@@ -87,5 +89,5 @@ export function chooseClub(c, id) {
   c.needsClub = false;
   prepareXI(c, team, false);
   team.teamStrength = lineupPower(team);
-  return c;
+  return c.round === 1 ? openWindow(c, 'pre') : c;
 }

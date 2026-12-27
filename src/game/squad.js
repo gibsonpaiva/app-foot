@@ -24,6 +24,7 @@ export function resetStats(p) {
   Object.assign(p, { goals: 0, minutes: 0, appearances: 0, shots: 0, saves: 0,
     yellows: 0, reds: 0, yellowCycle: 0, shutoutMinutes: 0,
     matchRating: null, averageMatchRating: null, ratedGames: 0, ratingSumTenths: 0 });
+  delete p.ownGoals; // só existe em quem marcou contra
 }
 export function initializePlayer(p) {
   resetStats(p);

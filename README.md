@@ -24,9 +24,11 @@ Abra o endereço **Local** do preview (normalmente `http://localhost:4173/`). **
 1. Em **Meus saves → Novo save**, dê um nome à carreira e toque em **Começar nova carreira**. Selecione um clube da **Série A** e toque em **Assumir clube**. O time já começa escalado em 4-4-2.
 2. Em **Elenco**, toque no titular no campo ou na lista **Titulares**. Antes do jogo, escolha **Ver perfil** para consultar estatísticas ou **Substituir** para abrir o banco. Na pausa e no intervalo, tocar no titular já abre o banco. Os reservas aptos da mesma posição aparecem primeiro; toque no nome de quem entra para efetivar a troca. Fechar a lista não altera o time. Antes da partida, mudar a **Formação** mantém os mesmos titulares. Se faltar, por exemplo, um atacante no 4-3-3, escolha pelo nome quem vai jogar ali e confira a perda de força antes de confirmar. **Cancelar** mantém o time anterior. Para usar um especialista do banco, toque no titular e escolha **Substituir** depois de confirmar o esquema. Se preferir refazer o time inteiro, **Escalação automática** escolhe pela força (overall e preparo), só nas posições naturais. Se faltar especialista apto, ela não altera nada. **Preparo**, ao lado, faz o mesmo pelos mais descansados: em cada posição escolhe o de maior preparo entre os que têm overall até 15 pontos abaixo do melhor. Em **Tática → Esquemas salvos**, dê um nome à formação e à tática atuais e aplique depois quando quiser; a escalação não é guardada.
 3. Em **Início → Jogar rodada**, acompanhe placar e lances. Aos 45 minutos, o jogo para automaticamente. Toque em **Fazer substituições** para ajustar o time ou em **Iniciar 2º tempo** para seguir sem trocar ninguém. Se fizer trocas, volte ao placar para iniciar o segundo tempo. Nos demais minutos, você ainda pode usar **Pausar jogo → Escalação e tática**. **Acelerar a 4×** muda a velocidade, não as regras. Há torcida nos gols e apitos no intervalo (2) e no fim (3), sintetizados pelo navegador; **Som ligado/desligado** silencia. Em partida ao vivo, **Espaço** pausa o jogo. Se um titular seu se lesionar durante a partida, o jogo pausa e só continua depois que você trocar o lesionado (se houver troca e reserva disponíveis).
-4. No apito final, o quadro **Gols e assistências** aparece logo abaixo do placar: cada gol traz minuto, clube, autor e quem deu o passe, quando houver. Ele também aparece no arquivo de rodadas. Gols anteriores à atualização não recebem assistências retroativas. **Partidas** mostra os confrontos e **Classificação** mostra tabela e artilharia de ambas as divisões. Depois da 38ª rodada, abra o balanço e escolha **Iniciar próxima temporada**. Se seu clube caiu, você precisa assumir um dos 20 da nova Série A para continuar a mesma carreira.
+4. No apito final, o quadro **Gols e assistências** aparece logo abaixo do placar: cada gol traz minuto, clube, autor e quem deu o passe, quando houver, com a marca **pênalti**, **falta**, **de cabeça** ou **contra** quando for o caso. Ele também aparece no arquivo de rodadas. Gols anteriores à atualização não recebem assistências retroativas. **Partidas** mostra os confrontos e **Classificação** mostra tabela e artilharia de ambas as divisões. Depois da 38ª rodada, abra o balanço e escolha **Iniciar próxima temporada**. Se seu clube caiu, você precisa assumir um dos 20 da nova Série A para continuar a mesma carreira.
 
-**Notas e confrontos:** antes de jogar, cada jogador em **Elenco** mostra, sob o nome, uma barra verde de preparo com o percentual e **Média: nota** da temporada (`—` se ainda não tem nota). Durante a partida, a mesma linha mostra a nota do jogo. A nota vale pela **vaga em que o jogador atuou**: quem joga improvisado perde pontos, e gols sofridos pesam mais para goleiro e defensor. Durante a partida, abra **Atuação atual (0–10)** e toque no time para ver as notas minuto a minuto. Na pausa, o elenco mostra a nota provisória no lugar da média. Em **Classificação → Tabela**, toque no clube para ver os últimos três confrontos encerrados que você disputou contra ele, inclusive em outras temporadas. Se houver menos de três, aparecem apenas os existentes.
+**Cartão do jogador:** em **Elenco** (campo, listas e reservas), passe o mouse sobre um jogador no computador ou segure o dedo nele por meio segundo no celular. O cartão mostra posição, idade, geral, preparo, média e até duas características, com o efeito de cada uma. Soltar o dedo fecha o cartão sem acionar o jogador; um toque curto continua abrindo as ações de sempre. A lista completa de características está em **Ver perfil**.
+
+**Notas e confrontos:** antes de jogar, cada jogador em **Elenco** mostra, sob o nome, uma barra verde de preparo com o percentual e **Média: nota** da temporada (`—` se ainda não tem nota). Durante a partida, a mesma linha mostra a nota do jogo. A nota vale pela **vaga em que o jogador atuou**: quem joga improvisado perde pontos, e gols sofridos pesam mais para goleiro e defensor. Perder um pênalti e marcar contra tiram pontos; defender um pênalti dá pontos ao goleiro. Durante a partida, abra **Atuação atual (0–10)** e toque no time para ver as notas minuto a minuto. Na pausa, o elenco mostra a nota provisória no lugar da média. Em **Classificação → Tabela**, toque no clube para ver os últimos três confrontos encerrados que você disputou contra ele, inclusive em outras temporadas. Se houver menos de três, aparecem apenas os existentes.
 
 **Para continuar**, use **Meus saves → Abrir save**. **Apagar** remove o save de vez, com confirmação, da nuvem e do aparelho (exige internet e a migração `supabase/04-apagar.sql`); outros aparelhos conectados deixam de listá-lo na próxima atualização da lista. Em **Arquivo de rodadas**, você pode consultar os confrontos, gols, notas e forças de uma rodada encerrada. **Salvo neste aparelho** indica que o navegador guardou o progresso, mas o envio ainda pode estar pendente. Aguarde **Sincronizado** antes de trocar de dispositivo. Em caso de conflito entre aparelhos, o original fica intacto e a versão divergente aparece na lista como cópia com `conflito` no nome.
 
@@ -38,16 +40,38 @@ O placar sai de uma simulação minuto a minuto, e a escalação pesa de verdade
 
 - **Overall na vaga:** o que conta é o overall do jogador **na vaga em que ele joga**. Um meia na defesa rende 84% do overall; um atacante de zagueiro, 55%. No gol é o pior caso: jogador de linha rende só 15% a 17%, e goleiro na linha, 18% a 25%. Na simulação, um meia no gol sofre de 1,8 a 3,5 vezes mais gols e perde de 60% a 90% dos jogos contra um time parecido.
 - **Preparo:** cansaço derruba a força. Com 80% de preparo o jogador rende 96%, com 60% rende 85%, com 40% rende 70% e com 0% rende 35%. Time cansado perde pontos.
-- **Tática:** postura ofensiva cria mais ataque, mas deixa a defesa aberta e dá mais lances aos dois lados; a defensiva fecha a defesa e contra-ataca time ofensivo. Marcação intensa protege mais, cansa mais e rende mais cartões. Ritmo acelerado gera mais lances, cansa mais e favorece o time melhor; o cadenciado ajuda o mais fraco.
+- **Tática:** postura ofensiva cria mais ataque, mas deixa a defesa aberta e dá mais lances aos dois lados; a defensiva fecha a defesa e contra-ataca time ofensivo. Marcação intensa protege mais, cansa mais, rende mais cartões e cede mais faltas e pênaltis. Ritmo acelerado gera mais lances, cansa mais e favorece o time melhor; o cadenciado ajuda o mais fraco.
 - **Formação:** não existe uma melhor contra todas. O 3-5-2 leva vantagem no meio contra o 4-4-2, o 4-3-3 abre as pontas do 3-5-2 e o 4-4-2 se dá bem contra o 4-3-3. Os adversários jogam em 4-4-2, então o 3-5-2 costuma render mais contra eles.
 - **Moral e forma:** time confiante e em boa sequência rende um pouco mais.
 - **Goleiro:** quem chuta contra quem defende importa: a qualidade do chute e a chance de defesa comparam a força do atacante com a do goleiro.
+- **Lances:** a jogada nasce de bola rolando, escanteio, falta direta ou pênalti. A finalização pode ser de cabeça e terminar em gol, defesa, bloqueio, trave ou para fora. Também há gol contra, que vale no placar e não entra na artilharia.
+- **Características:** as 14 têm efeito, cada uma na sua situação, mas o overall continua mais importante. Finalização, cabeceio, cruzamento, passe, armação e velocidade ajudam no ataque; drible cava faltas e pênaltis; desarme e marcação seguram o adversário; posicionamento, saída do gol, defesa de pênaltis e reflexos ajudam o goleiro (posicionamento também faz o jogador de linha finalizar mais); resistência faz cansar menos. Em desarme, marcação e drible, ter mais jogadores que a média dos elencos ajuda, com ganho cada vez menor, e ter menos atrapalha.
 - **Hora do gol:** saem mais lances no fim do jogo, principalmente do minuto 76 em diante.
 - **Posse:** o número na tela varia de um jogo para outro e é só estatística; quem cria os lances é decidido pelo meio-campo.
 
 **Aviso:** colocar um jogador fora da posição, ou escalar um time cansado, derruba o rendimento de forma real. Antes de jogar, confira os avisos de improviso em **Elenco** e a barra de preparo de cada titular.
 
-Com isso, o favorito claro em casa vence de 55% a 66% das vezes, e times parelhos em casa vencem de 42% a 50%. Na simulação, a média de gols é de 1,48 para o mandante e 1,04 para o visitante (na Série A de 2023 a 2025: 1,45 e 1,03), o campeão faz em média 77,7 pontos e o último colocado 27,7.
+Com isso, o favorito claro em casa vence de 55% a 66% das vezes, e times parelhos em casa vencem de 42% a 50%. Esses são números de projeto da simulação. A média de gols segue a da Série A de 2023 a 2025 (1,45 do mandante e 1,03 do visitante).
+
+### Novidades da build 5.1
+
+- Todas as 14 características agora têm efeito na partida. As novas:
+  - **Desarme:** o adversário cria menos chances.
+  - **Marcação:** o adversário converte menos.
+  - **Velocidade:** finaliza mais com a bola rolando.
+  - **Drible:** cava mais faltas e pênaltis.
+  - **Resistência:** cansa menos.
+  - **Posicionamento:** o goleiro pega mais cabeçadas; o jogador de linha finaliza mais.
+  - **Saída do gol:** o goleiro pega mais chutes com o pé, na bola rolando e no escanteio.
+
+### Novidades da build 5.0
+
+- Os lances têm origem (bola rolando, escanteio, falta direta ou pênalti), com cabeçada, bloqueio, trave, gol contra e narração nova.
+- A súmula marca gols de pênalti, de falta, de cabeça e contra.
+- Sete características dos jogadores passam a ter efeito na partida.
+- Pênalti perdido ou defendido e gol contra contam na nota.
+- Cartão do jogador ao passar o mouse ou segurar o dedo, na tela **Elenco**.
+- Saves antigos continuam funcionando; resultados já jogados não mudam.
 
 ### Novidades da build 4.0
 
@@ -101,7 +125,7 @@ Os **participantes** são os das Séries A e B de **2025**. Os **elencos e idade
 | `public/manifest.webmanifest`, `public/icons/`, `scripts/pwa/`, `vite.config.js` | Manifesto, ícones e geração do precache do build. |
 | `reference/` | Imagens de referência visual, fora da distribuição do jogo. |
 
-**Para conferir o equilíbrio das partidas**, rode o simulador (cerca de 70 s no modo completo, sem rede):
+**Para conferir o equilíbrio das partidas**, rode o simulador (cerca de 3 min no modo completo, sem rede):
 
 ```sh
 npm run sim

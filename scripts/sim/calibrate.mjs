@@ -1,11 +1,12 @@
 // Simulador do motor de partida: roda milhares de jogos no Node e compara com o Brasileirão real.
 //
-//   npm run sim                          relatório completo (cerca de 1 a 2 minutos)
+//   npm run sim                          relatório completo (cerca de 2 a 3 minutos)
 //   npm run sim -- --quick               amostras pequenas, só para ver se algo saiu muito do lugar
 //   npm run sim -- --only=liga,placares  só algumas seções
 //   npm run sim -- --seed=7              outras sementes, para conferir que um ajuste não serve só para um sorteio
 //
-// Seções: liga, placares, tempo, artilharia, volume, disciplina, temporada, titular, favorito, improviso, preparo, tatica, notas.
+// Seções: liga, placares, tempo, artilharia, volume, jogadas, disciplina, temporada, titular, favorito, improviso, preparo,
+// tatica, caracteristicas, notas.
 // Metas "real" vêm de reference.json (node scripts/sim/reference.mjs). Metas "projeto" são escolhas do jogo,
 // sem dado real equivalente. Não altera saves, não acessa a rede e não faz parte do app.
 //
@@ -13,7 +14,7 @@
 // muda a tática dele. O adversário é da IA. As variantes comparadas usam as mesmas sementes.
 import { readFileSync } from 'node:fs';
 import { createCareer, restedLineup } from '../../src/game/index.js';
-import { context, finishMatch, kickoff, lineupPower, playMinute, substitute } from '../../src/game/match.js';
+import { context, ENGINE, finishMatch, kickoff, lineupPower, playMinute, substitute } from '../../src/game/match.js';
 import { activePlayer, arrange, available, copy, prepareXI, slots, strength } from '../../src/game/squad.js';
 import { standings } from '../../src/game/league.js';
 
@@ -24,8 +25,8 @@ const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'ut
 const snapshot = read('../../public/data/league.json'), real = read('reference.json').metricas;
 
 const N = quick
-  ? { seasons: 6, favorite: 600, improv: 400, fitness: 600, tactic: 800, starter: 1500, squadSeasons: 1 }
-  : { seasons: 60, favorite: 4000, improv: 2000, fitness: 3000, tactic: 5000, starter: 10000, squadSeasons: 5 };
+  ? { seasons: 6, favorite: 600, improv: 400, fitness: 600, tactic: 800, starter: 1500, squadSeasons: 1, trait: 800 }
+  : { seasons: 60, favorite: 4000, improv: 2000, fitness: 3000, tactic: 10000, starter: 10000, squadSeasons: 5, trait: 5000 };
 
 const offset = Number(args.find(a => a.startsWith('--seed='))?.slice(7) ?? 0);
 const hash = (a, b = 0) => (Math.imul(a + 1, 2654435761) ^ Math.imul(b + 7 + offset * 997, 2246822519)) >>> 0;
@@ -60,6 +61,12 @@ function flush(title) {
 }
 const summary = { total: { ok: 0, FORA: 0, info: 0 }, out: [] };
 
+// ---------- lances ----------
+// Finalizações da súmula (gol contra não é finalização). Na defesa, `team` é o clube do goleiro.
+const attemptTypes = new Set(['goal', 'save', 'block', 'post', 'shot']);
+const attempts = m => m.events.filter(e => attemptTypes.has(e.type) && !e.own);
+const shooterOf = e => e.type === 'save' ? e.shooter : e.player;
+const attackerOf = (e, m) => e.type === 'save' ? (e.team === m.home ? m.away : m.home) : e.team;
 // ---------- partidas ----------
 function play(c, home, away, everyMinute, fixture = { home: home.id, away: away.id, score: null }) {
   const teams = [home, away], m = kickoff(c, teams), ctx = context(m, teams);
@@ -117,6 +124,7 @@ function league() {
   const L = {
     matches: [], goals: [], shots: [], target: [], possession: [], yellows: 0, reds: 0, yellowPos: { GK: 0, DF: 0, MF: 0, FW: 0 },
     subs: [], injuries: 0, top: [], tenth: [], champion: [], last: [], spread: [], corr: [], clash: [], ratings: [], keeper4: [], fitness: [],
+    corners: [], plays: [], ownGoals: 0,
   };
   for (let s = 0; s < N.seasons; s++) {
     const strengthOf = new Map(serieA.map(t => [t.id, xiOverall(t)])), results = [];
@@ -127,12 +135,15 @@ function league() {
         L.possession.push(m.possession[0]);
         m.sides.forEach((side, i) => {
           const saves = m.sides[1 - i].stats.reduce((n, p) => n + p.saves, 0);
-          L.shots.push(m.shots[i]); L.target.push(m.score[i] + saves); L.subs.push(side.subs);
+          const own = m.events.filter(e => e.own && e.team === side.id).length; // gol contra não é finalização no alvo
+          L.ownGoals += own; L.corners.push(m.corners[i]);
+          L.shots.push(m.shots[i]); L.target.push(m.score[i] - own + saves); L.subs.push(side.subs);
           for (const p of side.stats) if (p.minutes > 0 && Number.isFinite(p.matchRating)) {
             L.ratings.push(p.matchRating);
             if (p.role === 'GK' && m.score[1 - i] >= 4 && p.minutes >= 60) L.keeper4.push(p.matchRating);
           }
         });
+        for (const e of attempts(m)) L.plays.push(e);
         for (const e of m.events) {
           if (e.type === 'goal') L.goals.push(e.minute);
           else if (e.type === 'red') L.reds++;
@@ -216,6 +227,22 @@ const sections = {
     addReal('% de conversão (gols/finalizações)', 'pct_conversao', 100 * L.goals.length / L.shots.reduce((a, b) => a + b, 0));
     addReal('posse média do mandante', 'posse_mandante', mean(L.possession));
     addReal('desvio-padrão da posse', 'desvio_posse', sd(L.possession));
+  },
+  jogadas() {
+    const L = league(), games = L.matches.length, shots = L.plays, goals = L.goals.length;
+    const scored = shots.filter(e => e.type === 'goal');
+    const penalties = shots.filter(e => e.penalty), freeKicks = shots.filter(e => e.freeKick);
+    addReal('escanteios por time', 'escanteios_por_time', mean(L.corners));
+    addReal('% dos gols de pênalti', 'pct_gols_penalti', 100 * scored.filter(e => e.penalty).length / goals);
+    addReal('% dos gols contra', 'pct_gols_contra', 100 * L.ownGoals / goals);
+    add('pênaltis por jogo', penalties.length / games, 'informativo', null);
+    range('conversão de pênalti (%)', share(penalties, e => e.type === 'goal'), 72, 82);
+    range('% dos gols de cabeça', 100 * scored.filter(e => e.header).length / goals, 13, 20);
+    add('faltas diretas por jogo', freeKicks.length / games, 'informativo', null);
+    range('conversão de falta direta (%)', share(freeKicks, e => e.type === 'goal'), 3, 9);
+    range('% das finalizações bloqueadas', share(shots, e => e.type === 'block'), 18, 30);
+    range('% das finalizações na trave', share(shots, e => e.type === 'post'), 1, 3);
+    add('% das finalizações de cabeça', share(shots, e => e.header), 'informativo', null, 1);
   },
   disciplina() {
     const L = league(), games = L.matches.length, placed = Object.values(L.yellowPos).reduce((a, b) => a + b, 0);
@@ -338,6 +365,113 @@ const sections = {
       const best = forms.filter((_, col) => grid.every((line, row) => row === i || grid[i][col].pts >= line[col].pts)).length;
       add(`formação ${f}: colunas em que é a melhor`, `${best} de 3`, 'projeto: não 3 de 3', best < 3);
     });
+  },
+  // Ganho de quem tem a característica, na mesma situação. Mesmas sementes com e sem: cada lance consome os mesmos
+  // sorteios, então a diferença vem só da característica. Faltas e pênaltis ficam mais frequentes aqui só para a
+  // amostra crescer (a conversão não depende da frequência).
+  caracteristicas() {
+    const saved = { penaltyShare: ENGINE.penaltyShare, freeKickShare: ENGINE.freeKickShare };
+    const plain = team => { const t = arranged(team); for (const p of t.players) p.traits = []; return t; };
+    const mine = plain(middle), theirs = plain(rival), roles = slots(mine.formation);
+    const at = role => mine.lineup[roles.indexOf(role)], outfield = mine.lineup.slice(1);
+    const gk = at('GK'), mf = at('MF'), fw = at('FW');
+    // Roda o time A com as mudanças e junta as finalizações dos dois lados.
+    const run = (changes = {}) => {
+      const a = copy(mine);
+      for (const [id, change] of Object.entries(changes)) Object.assign(a.players.find(p => String(p.id) === id), change);
+      const R = { own: [], rival: [], games: N.trait };
+      series(N.trait, () => [copy(a), copy(theirs)], { seed: 61, alternate: true, onMatch(m) {
+        for (const e of attempts(m)) (attackerOf(e, m) === a.id ? R.own : R.rival).push(e);
+      } });
+      return R;
+    };
+    const give = (ids, traits, more) => Object.fromEntries(ids.map(id => [id, { traits, ...more }]));
+    const conversion = (list, test) => share(list.filter(test), e => e.type === 'goal');
+    const foot = e => !e.header && !e.penalty && !e.freeKick;
+    const assistShare = (R, id, test) => share(R.own.filter(e => e.type === 'goal' && test(e)), e => e.assist === id);
+    const open = e => !e.corner && !e.penalty && !e.freeKick, passed = e => !e.penalty && !e.freeKick;
+    const saveRate = list => share(list.filter(e => !e.penalty && (e.type === 'goal' || e.type === 'save')), e => e.type === 'save');
+    const penaltySaves = R => share(R.rival.filter(e => e.penalty), e => e.type === 'save');
+    const gain = (name, value) => range(`${name} (pp)`, value, 2, 6);
+    const base = run(), finishing = run(give(outfield, ['finishing']));
+    gain('finalização: conversão com o pé', conversion(finishing.own, foot) - conversion(base.own, foot));
+    const heading = run(give(outfield, ['heading']));
+    gain('cabeceio: conversão de cabeça', conversion(heading.own, e => e.header) - conversion(base.own, e => e.header));
+    const header = run(give([fw], ['heading']));
+    const headShare = R => share(R.own.filter(e => e.header), e => shooterOf(e) === fw);
+    gain('cabeceio: fatia das cabeçadas do time', headShare(header) - headShare(base));
+    const headRate = R => share(R.own.filter(passed), e => e.header);
+    gain('cruzamento: jogadas que viram cabeçada', headRate(run(give(outfield, ['crossing']))) - headRate(base));
+    gain('cruzamento: fatia das assistências', assistShare(run(give([mf], ['crossing'])), mf, passed) - assistShare(base, mf, passed));
+    for (const [trait, label] of [['passing', 'passe'], ['playmaking', 'armação']]) {
+      gain(`${label}: assistências na bola rolando`, assistShare(run(give([mf], [trait])), mf, open) - assistShare(base, mf, open));
+    }
+    gain('reflexos: defesas no alvo', saveRate(run(give([gk], ['reflexes'])).rival) - saveRate(base.rival));
+    Object.assign(ENGINE, { penaltyShare: .2, freeKickShare: .2 });
+    const set = run(), finishers = run(give(outfield, ['finishing']));
+    gain('finalização: conversão de falta direta', conversion(finishers.own, e => e.freeKick) - conversion(set.own, e => e.freeKick));
+    gain('defesa de pênaltis: pênaltis defendidos', penaltySaves(run(give([gk], ['penalty-saving']))) - penaltySaves(set));
+    const keeper70 = run(give([gk], ['penalty-saving'], { overall: 70 })), keeper80 = run(give([gk], [], { overall: 80 }));
+    add('pênaltis defendidos: 70 com a característica / 80 sem', `${fmt(penaltySaves(keeper70), 1)} / ${fmt(penaltySaves(keeper80), 1)}`,
+      'projeto: 70 < 80', penaltySaves(keeper70) < penaltySaves(keeper80));
+    Object.assign(ENGINE, saved);
+    // O overall continua mais importante: produção de um 70 com a característica ÷ a de um 80 sem.
+    const per = (R, test) => R.own.filter(test).length / R.games;
+    const versus = (name, id, trait, test) => {
+      const a = per(run(give([id], [trait], { overall: 70 })), test), b = per(run(give([id], [], { overall: 80 })), test);
+      range(`70 com ${name} ÷ 80 sem`, a / b, .5, .99, 2);
+    };
+    versus('finalização: gols', fw, 'finishing', e => e.type === 'goal' && shooterOf(e) === fw);
+    versus('cabeceio: gols de cabeça', fw, 'heading', e => e.type === 'goal' && e.header && shooterOf(e) === fw);
+    versus('cruzamento: assistências', mf, 'crossing', e => e.type === 'goal' && e.assist === mf);
+    versus('passe: assistências', mf, 'passing', e => e.type === 'goal' && e.assist === mf);
+    const conceded = R => R.rival.filter(e => e.type === 'goal').length / R.games;
+    range('70 com reflexos ÷ 80 sem: gols sofridos', conceded(run(give([gk], ['reflexes'], { overall: 70 }))) / conceded(run(give([gk], [], { overall: 80 }))), 1.01, 1.5, 2);
+    // ---------- desarme, marcação, velocidade, drible, posicionamento, saída do gol ----------
+    const df = at('DF'), openOrCorner = e => !e.penalty && !e.freeKick;
+    const tacklers = run(give(outfield, ['tackling']));
+    range('desarme (10): finalizações do adversário a menos (%)', 100 * (1 - tacklers.rival.length / base.rival.length), 2, 6);
+    const markers = run(give(outfield, ['marking']));
+    gain('marcação (10): conversão do adversário a menos', conversion(base.rival, openOrCorner) - conversion(markers.rival, openOrCorner));
+    const openFoot = e => open(e) && !e.header;
+    for (const [id, label] of [[df, 'defensor'], [mf, 'meia'], [fw, 'atacante']]) {
+      const taken = R => share(R.own.filter(openFoot), e => shooterOf(e) === id);
+      gain(`velocidade: fatia dos chutes rolando (${label})`, taken(run(give([id], ['pace']))) - taken(base));
+    }
+    const setPieces = R => share(R.own, e => e.penalty || e.freeKick);
+    gain('drible (10): lances que viram falta ou pênalti', setPieces(run(give(outfield, ['dribbling']))) - setPieces(base));
+    const taken = R => share(R.own.filter(passed), e => shooterOf(e) === fw);
+    gain('posicionamento (atacante): fatia das finalizações', taken(run(give([fw], ['positioning']))) - taken(base));
+    const headConversion = R => conversion(R.rival, e => e.header);
+    gain('posicionamento (goleiro): cabeçadas que viram gol a menos', headConversion(base) - headConversion(run(give([gk], ['positioning']))));
+    const footSaves = R => saveRate(R.rival.filter(e => !e.header && !e.freeKick));
+    gain('saída do gol: defesas no alvo (pé)', footSaves(run(give([gk], ['rushing-out']))) - footSaves(base));
+    // Resistência: preparo que sobra ao fim dos 90 minutos (antes da recuperação), de quem jogou tudo.
+    const wear = traits => {
+      const a = copy(mine);
+      for (const p of a.players) p.traits = traits;
+      const left = [];
+      for (let k = 0; k < N.trait / 5; k++) {
+        const teams = [copy(a), copy(theirs)], c = { clubId: a.id, seed: hash(k, 61), round: 1, season: base.season, homeGoals: base.homeGoals, awayGoals: base.awayGoals, youthSerial: 0 };
+        const m = kickoff(c, teams), ctx = context(m, teams);
+        while (m.minute < 90) playMinute(c, m, ctx);
+        for (const s of m.sides[0].stats) if (s.minutes === 90 && s.role !== 'GK') left.push(teams[0].players.find(p => p.id === s.id).fitness);
+      }
+      return mean(left);
+    };
+    const tired = 100 - wear([]), fresh = 100 - wear(['stamina']);
+    gain('resistência: preparo a menos gasto em 90 min', tired - fresh);
+    range('resistência: gasto de preparo a menos (%)', 100 * (1 - fresh / tired), 12, 15);
+    // Muitos com a mesma característica não deixam o time imbatível, e o overall continua mais importante: o XI com os
+    // 10 de linha com as duas, mas os 11 titulares 10 pontos piores, ainda rende menos que o XI normal sem elas.
+    const both = run(give(outfield, ['tackling', 'marking']));
+    range('desarme + marcação (10): gols sofridos a menos (%)', 100 * (1 - conceded(both) / conceded(base)), 3, 30);
+    const worse = Object.fromEntries(mine.lineup.map((id, i) => [id, { traits: i ? ['tackling', 'marking'] : [], overall: mine.players.find(p => p.id === id).overall - 10 }]));
+    const balance = R => (R.own.filter(e => e.type === 'goal').length - R.rival.filter(e => e.type === 'goal').length) / R.games;
+    range('11 piores (-10) com as duas − sem: saldo de gols', balance(run(worse)) - balance(base), -3, -.01, 2);
+    const keeperTraits = conceded(run(give([gk], ['positioning', 'rushing-out'], { overall: 70 })));
+    range('70 posic. + saída ÷ 80 sem: gols sofridos', keeperTraits / conceded(run(give([gk], [], { overall: 80 }))), 1.01, 1.5, 2);
+    versus('velocidade: gols', fw, 'pace', e => e.type === 'goal' && shooterOf(e) === fw);
   },
   notas() {
     const L = league();

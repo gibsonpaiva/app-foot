@@ -113,6 +113,9 @@ function season(year) {
     pct_amarelos_meia: byPos('Meio-campo'),
     pct_amarelos_atacante: byPos('Atacante'),
     substituicoes_por_time: mean(subs) / 2,
+    escanteios_por_time: mean(s.filter(r => r.escanteios !== '' && r.escanteios !== 'None').map(r => num(r.escanteios))),
+    pct_gols_penalti: pct(g.filter(r => r.tipo_de_gol === 'Penalty').length, g.length),
+    pct_gols_contra: pct(g.filter(r => r.tipo_de_gol === 'Gol Contra').length, g.length),
   };
 }
 
@@ -124,6 +127,7 @@ const slack = {
   chutes_por_time: .7, chutes_no_alvo_por_time: .4, pct_conversao: .7, posse_mandante: 1.5, desvio_posse: 1.5,
   amarelos_por_jogo: .25, vermelhos_por_jogo: .04, pct_amarelos_goleiro: 1.5, pct_amarelos_defensor: 3,
   pct_amarelos_meia: 3, pct_amarelos_atacante: 3, substituicoes_por_time: .15,
+  escanteios_por_time: .5, pct_gols_penalti: 1.5, pct_gols_contra: 1,
 };
 
 const bySeason = Object.fromEntries(SEASONS.map(y => [y, season(y)]));

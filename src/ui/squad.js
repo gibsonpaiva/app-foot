@@ -2,10 +2,15 @@ import { activePlayer, roleFit, slots } from '../game/squad.js';
 import { currentRating } from '../game/match.js';
 import { formatRating as grade, ratingExplanation } from '../game/ratings.js';
 import { playerTotals } from '../game/season.js';
-import { sectors,h,n,pad,icon,link,button,tag,empty,heading,panel,stat,portrait } from './kit.js';
+import { sectors,h,n,pad,icon,href,link,button,tag,empty,heading,panel,stat,portrait } from './kit.js';
 const positions={GK:'Goleiro',DF:'Defensor',MF:'Meio-campista',FW:'Atacante'};
 const codes={GK:'GOL',DF:'DEF',MF:'MEI',FW:'ATA'};
-const traits={crossing:'Cruzamento',dribbling:'Drible',finishing:'Finalização',heading:'Cabeceio',marking:'Marcação',pace:'Velocidade',passing:'Passe','penalty-saving':'Defesa de pênaltis',playmaking:'Armação',positioning:'Posicionamento',reflexes:'Reflexos','rushing-out':'Saída do gol',stamina:'Resistência',tackling:'Desarme'};
+// Nome e efeito de cada característica na partida (cartão do jogador e ficha).
+const traits={finishing:['Finalização','converte mais chutes e faltas'],heading:['Cabeceio','mais gols de cabeça'],crossing:['Cruzamento','cria mais cabeçadas e assistências'],passing:['Passe','mais assistências'],playmaking:['Armação','mais assistências'],'penalty-saving':['Defesa de pênaltis','pega mais pênaltis'],reflexes:['Reflexos','defende mais chutes'],dribbling:['Drible','cava mais faltas e pênaltis'],pace:['Velocidade','finaliza mais com a bola rolando'],marking:['Marcação','adversário converte menos'],tackling:['Desarme','adversário cria menos chances'],positioning:['Posicionamento','goleiro pega mais cabeçadas; na linha, finaliza mais'],'rushing-out':['Saída do gol','pega mais chutes'],stamina:['Resistência','cansa menos']};
+const traitList=list=>`<ul class="trait-list">${list.map(key=>{
+  const [label,effect='sem efeito na partida']=Object.hasOwn(traits,key)?traits[key]:[key];
+  return `<li><b>${h(label)}</b> · <span>${h(effect)}</span></li>`;
+}).join('')}</ul>`;
 const forms=['4-4-2','4-3-3','3-5-2'];
 const tactics=[['stance','Postura',['Defensiva','Equilibrada','Ofensiva']],['marking','Marcação',['Leve','Normal','Intensa']],['tempo','Ritmo',['Cadenciado','Normal','Acelerado']]];
 function absences(p,side) {
@@ -17,7 +22,7 @@ function absences(p,side) {
 }
 const profileLink=(p,label,cls='')=>link('perfil',label,cls,{atleta:p.id});
 const fitness=p=>Math.max(0,Math.min(100,Math.round(Number(p.fitness)||0)));
-const starterButton=(p,label,cls,origin,detail='')=>button('starter',label,cls,`data-id="${h(p.id)}" data-origin="${origin}" aria-haspopup="dialog"${origin==='campo'?` aria-label="Opções de ${h(p.name)}${detail}"`:''}`);
+const starterButton=(p,label,cls,origin,detail='')=>button('starter',label,cls,`data-id="${h(p.id)}" data-card="${h(p.id)}" data-origin="${origin}" aria-haspopup="dialog"${origin==='campo'?` aria-label="Opções de ${h(p.name)}${detail}"`:''}`);
 const lastName=p=>String(p.name).trim().split(/\s+/).pop();
 function penalty(position,role) {
   return `−${n((1-roleFit(position,role))*100)}%`;
@@ -49,16 +54,28 @@ function pitch(t,side,roles) {
     return starterButton(p,`<span class="marker-top"><b>${pad(i+1)}</b><em class="marker-fit${fit<50?' low':''}">${fit}%</em></span><span>${h(lastName(p))}</span>${note?`<small>${h(note)}</small>`:''}`,`marker${issue?' inactive':note?' improvised':''}`,'campo',`, preparo ${fit}%`);
   }).join('')}</div>`).join('')}</div>`;
 }
-const average=value=>`Média: ${grade(value)}`;
-function rosterRating(c,t) {
+// Ao vivo vale a nota atual; fora da partida, a média da temporada. Encerrada a temporada, não há nota.
+function ratingValue(c,t) {
   const m=c.live;
   if (m) {
     const i=m.sides.findIndex(side=>side.id===t.id);
     const stats=new Map((m.sides[i]?.stats ?? []).map(s=>[s.id,s]));
-    return p=>average(currentRating(m,i,stats.get(p.id),p.position));
+    return p=>currentRating(m,i,stats.get(p.id),p.position);
   }
-  if (c.round < 39) return p=>average(p.minutes > 0 && p.ratedGames > 0 ? p.averageMatchRating : null);
-  return ()=>'';
+  if (c.round < 39) return p=>p.minutes > 0 && p.ratedGames > 0 ? p.averageMatchRating : null;
+  return null;
+}
+function rosterRating(c,t) {
+  const value=ratingValue(c,t);
+  return value ? p=>`Média: ${grade(value(p))}` : ()=>'';
+}
+// Conteúdo do cartão flutuante; a abertura e a posição ficam em app.js.
+export function playerCard(c,t,p) {
+  const rating=ratingValue(c,t);
+  const facts=[['Geral',n(p.overall)],['Preparo',fitness(p)+'%']];
+  if (rating) facts.push(['Média',grade(rating(p))]);
+  return `<strong class="pc-name">${h(p.name)}</strong><span class="pc-sub">${h(positions[p.position])} · ${n(p.age)} anos</span><dl class="pc-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${h(value)}</dd></div>`).join('')}</dl>`+
+    (p.traits?.length?traitList(p.traits.slice(0,2)):'<span class="pc-sub">Sem características registradas</span>');
 }
 // Linha única sob o nome: indisponibilidade (se houver), barra de preparo e nota.
 function playerMeta(p,rating,warning='') {
@@ -71,7 +88,7 @@ function roster(t,side,players,roles,rating) {
     const role=roles[t.lineup.indexOf(p.id)], missing=absences(p,side);
     const improvised=role && p.position!==role;
     const label=`<span class="pos pos-${h(p.position)}">${h(codes[p.position])}</span><span class="grow"><b>${h(p.name)}</b>${playerMeta(p,rating,missing)}${improvised?`<small class="lineup-warning">${roleNote(p.position,role)}</small>`:''}</span><strong class="rating">Geral ${n(p.overall)}</strong>${icon(role?'swap':'next')}`;
-    return `<li>${role ? starterButton(p,label,'roster-player','lista') : profileLink(p,label,'roster-player')}</li>`;
+    return `<li>${role ? starterButton(p,label,'roster-player','lista') : `<a data-nav data-card="${h(p.id)}" draggable="false" href="${href('perfil',{atleta:p.id})}" class="roster-player">${label}</a>`}</li>`;
   }).join('')}</ul>`;
 }
 // Somente dados de apresentação. A decisão é revalidada por swapPlayer ao escolher o reserva.
@@ -95,7 +112,7 @@ export function playerSheet(c,t,p,showReserves) {
     if (!list.length) return '';
     return `<section class="reserve-group"><h3>${title}</h3><ul>${list.map(r=>`<li>${button('bring-in',
       `<span class="pos pos-${h(r.position)}">${codes[r.position]}</span><span class="grow"><b>${h(r.name)}</b>${playerMeta(r,rating)}${r.position!==role?`<small>${roleNote(r.position,role)}</small>`:''}</span><strong class="rating">Geral ${n(r.overall)}</strong>`,
-      'reserve-option',`data-id="${h(r.id)}"`)}</li>`).join('')}</ul></section>`;
+      'reserve-option',`data-id="${h(r.id)}" data-card="${h(r.id)}"`)}</li>`).join('')}</ul></section>`;
   }
   // A posição do jogador e a função da vaga podem divergir por improviso manual.
   const naturalForSlot=other.filter(r=>r.position===role);
@@ -118,7 +135,7 @@ export function squad(c,t) {
   const reserves=t.players.filter(p=>!t.lineup.includes(p.id)), active=lineup.filter(p=>activePlayer(p,side)).length;
   return heading(`Prancheta / ${h(t.short)}`,'Elenco.',`${h(t.name)} · ${n(t.players.length)} jogadores registrados.`)+
     (c.live?`<div class="callout">${icon('pause')}<div><b>Partida pausada aos ${n(c.live.minute)}′</b><p>${n(side?.subs||0)} de 5 substituições usadas.</p></div>${link('ao-vivo','Voltar ao placar','btn primary')}</div>`:'')+
-    `<div class="overview pitch-grid">${panel('Onze iniciais','Escalação',`<p class="lineup-hint">${side?'Toque em um titular para escolher quem entra.':'Toque em um titular para ver o perfil ou substituí-lo.'}</p>`+pitch(t,side,roles)+sectors(t,side)+`<div class="tool-group"><span class="kicker">Formação</span><div class="segments">${forms.map(f=>button('formation',f,'',`data-value="${f}" aria-pressed="${f===t.formation}" ${locked?'disabled':''}`)).join('')}</div></div>`,button('auto','Escalação automática','btn subtle',locked||side?'disabled':'')+button('rested','Preparo','btn subtle',locked||side?'disabled':''))}${panel('Plano de jogo','Tática',tactics.map(([key,title,labels])=>`<fieldset class="tool-group"><legend>${title}</legend><div class="segments">${labels.map((l,i)=>button('tactic',l,'',`data-key="${key}" data-value="${i-1}" aria-pressed="${t.tactics[key]===i-1}" ${locked?'disabled':''}`)).join('')}</div></fieldset>`).join('')+`<p class="fine">Ritmo e marcação mais intensos aumentam o desgaste.</p>`+presetBox(c,locked))}</div>`+
+    `<div class="overview pitch-grid">${panel('Onze iniciais','Escalação',`<p class="lineup-hint">${side?'Toque em um titular para escolher quem entra.':'Toque em um titular para ver o perfil ou substituí-lo.'}</p>`+pitch(t,side,roles)+sectors(t,side)+`<div class="tool-group"><span class="kicker">Formação</span><div class="segments">${forms.map(f=>button('formation',f,'',`data-value="${f}" aria-pressed="${f===t.formation}" ${locked?'disabled':''}`)).join('')}</div></div>`,'<div class="lineup-tools">'+button('auto','Escalação automática','btn subtle',locked||side?'disabled':'')+button('rested','Preparo','btn subtle',locked||side?'disabled':'')+'</div>')}${panel('Plano de jogo','Tática',tactics.map(([key,title,labels])=>`<fieldset class="tool-group"><legend>${title}</legend><div class="segments">${labels.map((l,i)=>button('tactic',l,'',`data-key="${key}" data-value="${i-1}" aria-pressed="${t.tactics[key]===i-1}" ${locked?'disabled':''}`)).join('')}</div></fieldset>`).join('')+`<p class="fine">Ritmo e marcação mais intensos aumentam o desgaste.</p>`+presetBox(c,locked))}</div>`+
     `<div class="overview roster-grid">${panel('Escalação','Titulares',roster(t,side,lineup,roles,rating),tag(`${n(active)} / ${n(lineup.length)} ativos`))}${panel('No banco','Reservas',roster(t,side,reserves,roles,rating),tag(n(reserves.length)))}</div>`;
 }
 function productionStats(p) {
@@ -135,7 +152,7 @@ export function profile(c,t,id) {
   const side=c.live?.sides?.find(s=>s.id===t.id), unavailable=absences(p,side);
   return link('elenco',`${icon('back')} Elenco`,'text-link')+heading(`Ficha técnica / ${h(t.short)}`,h(p.name))+
     `<section class="panel dossier"><div class="id-block">${portrait(p)}<div><span class="kicker">${h(t.name)}</span><h2>${h(positions[p.position])}</h2><p>${n(p.age)} anos · ${t.lineup.includes(p.id)?activePlayer(p,side)?'Titular':'Titular indisponível':'Reserva'}</p>${tag(h(unavailable || 'Disponível'))}</div></div><dl class="metrics">${stat('Geral (1–99)',n(p.overall))}${stat('Atuação na última partida do clube',grade(p.matchRating))}${stat('Potencial',n(p.potential))}${stat('Preparo',n(p.fitness)+'%')}</dl></section>`+
-    `<div class="overview">${panel('Observação','Características',p.traits?.length?`<div class="tags">${p.traits.map(v=>tag(h(Object.hasOwn(traits,v)?traits[v]:v))).join('')}</div>`:empty('Sem características registradas','A fonte não detalhou as especialidades deste atleta.'))}${panel('Na temporada','Produção',productionStats(p))}</div>`+
+    `<div class="overview">${panel('Observação','Características',p.traits?.length?traitList(p.traits):empty('Sem características registradas','A fonte não detalhou as especialidades deste atleta.'))}${panel('Na temporada','Produção',productionStats(p))}</div>`+
     panel('Edições registradas','Totais na carreira',productionStats(playerTotals(p)))+
     panel('Nota e participação','Evolução por temporada',progression(c,p)+`<p class="fine">${h(ratingExplanation)} A média usa apenas partidas com nota registrada.</p>`)+
     panel('Origem dos dados','Relatório do observador',`<dl class="archive-list"><div><dt>Fonte</dt><dd>${h(p.source || 'Não informada')}</dd></div><div><dt>Confiança na estimativa</dt><dd>${Number.isFinite(p.confidence)?n(100*p.confidence)+'%':'Sem estimativa'}</dd></div><div><dt>Indisponibilidades</dt><dd>${h(unavailable||'Nenhuma registrada')}</dd></div></dl><p class="fine">A confiança descreve a evidência da nota, não o moral do jogador.</p>`);

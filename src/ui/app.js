@@ -4,7 +4,7 @@ import { createCareer, startMatch, tickMatch, forcedSubs, autoLineup, restedLine
 import { h,n,pad,club,icon,brand,href,link,button,heading,empty,badge } from './kit.js';
 import { duelsAgainst,latestThree } from '../game/duels.js';
 import { picker,home,agenda,classification,seasonView,careerView,duelSheet,duelList } from './league.js';
-import { squad,profile,formationSheet,playerSheet } from './squad.js';
+import { squad,profile,formationSheet,playerSheet,playerCard } from './squad.js';
 import { BUILD } from '../version.js';
 import { soundOn,setSound,unlockAudio,whistle,goalCheer } from '../audio.js';
 import { matchView,pauseSheet,updateMatch,installView } from './match.js';
@@ -16,6 +16,76 @@ const titles=Object.fromEntries([...primary,...secondary,['clubes','Escolha de c
 const group={clubes:'inicio',perfil:'elenco','ao-vivo':'partidas',resumo:'partidas',temporada:'historico'};
 const period=60000/90;
 const message=e=>e instanceof Error ? e.message : 'Não foi possível concluir a operação.';
+// Cartão do jogador: mouse ou foco de teclado abrem na hora; no toque, só segurando 500 ms.
+function playerCards(root,content,signal) {
+  const card=document.createElement('div');
+  card.className='player-card';card.id='af-player-card';
+  card.setAttribute('role','tooltip');card.setAttribute('popover','manual');
+  let anchor=null, byKey=false, keyboard=false, touch=false, press=null, held=null, timer=0;
+  const target=el=>el?.closest?.('[data-card]');
+  function cancelPress() {clearTimeout(timer);press=null;}
+  function hide() {
+    cancelPress();
+    anchor?.removeAttribute('aria-describedby');
+    anchor=null;card.remove();
+  }
+  function place() {
+    const box=anchor.getBoundingClientRect(), gap=8, width=card.offsetWidth, height=card.offsetHeight;
+    const above=box.top-height-gap, y=above>=gap?above:box.bottom+gap;
+    card.style.left=`${Math.max(gap,Math.min(box.left+(box.width-width)/2,document.documentElement.clientWidth-width-gap))}px`;
+    card.style.top=`${Math.max(gap,Math.min(y,innerHeight-height-gap))}px`;
+  }
+  function show(el,fromKey=false) {
+    hide();
+    const html=el.isConnected&&content(el.dataset.card);
+    if (!html) return;
+    anchor=el;byKey=fromKey;card.innerHTML=html;
+    // Dentro do dialog modal, o resto da página fica inerte; o popover põe o cartão por cima dele.
+    (el.closest('dialog')||root).append(card);
+    card.showPopover?.();
+    el.setAttribute('aria-describedby',card.id);
+    place();
+  }
+  // Rolagem e redimensionamento fecham; o cartão do teclado acompanha, pois o Tab também rola a tela.
+  function follow() {
+    cancelPress();
+    if (!anchor) return;
+    if (byKey) place(); else hide();
+  }
+  function release(e) {
+    if (e.pointerType==='mouse'||!e.isPrimary) return;
+    hide();
+    const el=held;
+    if (el) setTimeout(()=>{if(held===el)held=null;},400);
+  }
+  const on=(node,type,fn)=>node.addEventListener(type,fn,{signal,capture:true});
+  on(root,'pointerover',e=>{const el=target(e.target);if(e.pointerType==='mouse'&&el&&!el.contains(e.relatedTarget))show(el);});
+  on(root,'pointerout',e=>{if(e.pointerType==='mouse'&&anchor&&target(e.target)===anchor&&!anchor.contains(e.relatedTarget))hide();});
+  on(document,'pointerdown',e=>{
+    if (!e.isPrimary) return;
+    keyboard=false;held=null;hide();
+    touch=e.pointerType!=='mouse';
+    const el=target(e.target);
+    if (!touch||!el||!root.contains(el)) return;
+    press={id:e.pointerId,x:e.clientX,y:e.clientY};
+    timer=setTimeout(()=>{show(el);held=el;},500);
+  });
+  on(document,'pointermove',e=>{if(press&&e.pointerId===press.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)cancelPress();});
+  on(document,'pointerup',release);
+  on(document,'pointercancel',release);
+  // Soltar depois de segurar não pode abrir o perfil nem efetivar a substituição.
+  on(root,'click',e=>{if(held?.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();held=null;}});
+  on(root,'contextmenu',e=>{if(touch&&target(e.target))e.preventDefault();});
+  on(root,'dragstart',e=>{if(target(e.target))e.preventDefault();});
+  on(root,'focusin',e=>{const el=target(e.target);if(el&&keyboard&&el.matches(':focus-visible'))show(el,true);});
+  on(root,'focusout',e=>{if(byKey&&anchor&&target(e.target)===anchor)hide();});
+  // Com o cartão aberto, o primeiro Esc fecha só o cartão, não o dialog.
+  on(document,'keydown',e=>{keyboard=true;if(e.key==='Escape'&&anchor){e.preventDefault();e.stopPropagation();hide();}});
+  window.addEventListener('scroll',follow,{signal,capture:true,passive:true});
+  window.addEventListener('resize',follow,{signal});
+  window.addEventListener('blur',hide,{signal});
+  return {hide};
+}
 /** Monta a UI no contêiner recebido e devolve uma função de desmontagem. O chamador é dono do save. */
 export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveName,loadPastDuels,storageWarning=null}) {
   mounts.get(root)?.();
@@ -37,6 +107,10 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   root.classList.add('appfoot');
   root.innerHTML='<a class="skip" href="#af-main">Pular para o conteúdo</a><div data-frame></div><dialog class="sheet" aria-labelledby="sheet-title"></dialog><div class="sr" aria-live="polite" aria-atomic="true" data-announcer></div>';
   const $=s=>root.querySelector(s), dialog=$('dialog'), frame=$('[data-frame]');
+  const cards=playerCards(root,id=>{
+    const t=mine(), p=t?.players.find(x=>String(x.id)===id);
+    return p?playerCard(c,t,p):'';
+  },controller.signal);
   function alerts() {
     const host=$('[data-alerts]');
     if (host) host.innerHTML=(warning?`<div class="notice warn" role="status">${icon('info')}<span>${h(warning)}</span></div>`:'')+(feedback?`<div class="notice ${error?'warn':''}" role="${error?'alert':'status'}">${icon(error?'info':'check')}<span>${h(feedback)}</span>${button('dismiss','×','dismiss','aria-label="Dispensar mensagem"')}</div>`:'');
@@ -108,6 +182,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
   }
   function render(focusPage=false) {
     if (disposed) return;
+    cards.hide();
     const focus=keyOf(document.activeElement), oldY=window.scrollY;
     const t=mine(), yr=n(c?.season??snapshot?.season);
     let content;
@@ -119,6 +194,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
     else if (focus) {const visible=[...frame.querySelectorAll(focus)].find(el=>el.getClientRects().length);visible?.focus({preventScroll:true});window.scrollTo(0,oldY);}
   }
   function closeSheet(restore=true) {
+    cards.hide();
     const was=sheet;sheet='';formationDraft=null;sheetPlayer=null;
     if (dialog.open) dialog.close();
     if (restore && was) {
@@ -139,6 +215,7 @@ export function mountApp(root,{snapshot,career=null,save,onReset,onLibrary,saveN
     dialog.style.setProperty('--player-y',`${y}px`);
   }
   function openSheet(type,opener,data=null) {
+    cards.hide();
     const source=keyOf(opener||document.activeElement)||trigger;
     const isPlayer=type==='player'||type==='reserves';
     const body=type==='duels'?duelSheet(c,data):isPlayer?playerSheet(c,mine(),data,type==='reserves'):type==='formation'?formationSheet(mine(),data):type==='bench'?pauseSheet(c):`<span class="kicker">Dados deste dispositivo</span><h2 id="sheet-title">Apagar a carreira?</h2><p>Ao confirmar, você perde o elenco, os resultados e o histórico desta carreira. Essa ação não pode ser desfeita.</p><div class="sheet-actions">${button('cancel','Manter carreira','btn primary','autofocus')}${button('confirm-reset','Apagar e recomeçar','btn danger')}</div>`;

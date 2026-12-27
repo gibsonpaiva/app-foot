@@ -15,7 +15,8 @@ export function goalSummary(match, clubs) {
       const scorer = g.scorerName || playerName(g.player ?? g.playerId) || g.name || g.text || 'Autor não registrado';
       const passer = g.assistName || (g.assist != null && playerName(g.assist));
       const credit = passer || (g.assist === null ? 'Sem assistência' : 'Não registrada');
-      return `<li><div class="goal-meta">${badge(team ?? {id})}<span>${h(team?.short || team?.name || id || 'Clube não registrado')}</span><time>${n(g.minute)}′</time></div><div class="goal-credit"><small>Gol</small><strong>${h(scorer)}</strong></div><div class="goal-credit"><small>Assistência</small><b>${h(credit)}</b></div></li>`;
+      const how = g.own ? 'contra' : g.penalty ? 'pênalti' : g.freeKick ? 'falta' : g.header ? 'de cabeça' : '';
+      return `<li><div class="goal-meta">${badge(team ?? {id})}<span>${h(team?.short || team?.name || id || 'Clube não registrado')}</span><time>${n(g.minute)}′</time></div><div class="goal-credit"><small>Gol</small><strong>${h(scorer)}${how ? ` (${how})` : ''}</strong></div><div class="goal-credit"><small>Assistência</small><b>${h(credit)}</b></div></li>`;
     }).join('')}</ol>`;
   }
   return panel('Súmula da partida','Gols e assistências',body);

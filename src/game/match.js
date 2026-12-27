@@ -29,7 +29,7 @@ function possessionStyle(c, home, away) {
 export function kickoff(c, teams) {
   const [home, away] = teams;
   const m = { home: home.id, away: away.id, division: home.division, round: c.round, season: c.season, minute: 0,
-    score: [0, 0], shots: [0, 0], possession: [50, 50], homeControl: 0, events: [], paused: false,
+    score: [0, 0], shots: [0, 0], corners: [0, 0], possession: [50, 50], homeControl: 0, events: [], paused: false,
     style: possessionStyle(c, home, away), sides: teams.map(t => makeSide(c, t)) };
   event(m, 'start', `Começa ${home.short} × ${away.short}.`);
   return m;
@@ -147,7 +147,8 @@ function advanceTeam(ctx) {
     if (!s.minutes) p.appearances++;
     s.minutes++;
     p.minutes++;
-    const load = (role === 'GK' ? .105 : .335) * (ENGINE.tiredLoad + (1 - ENGINE.tiredLoad) * p.fitness / 100) * (1 + ENGINE.tempoFat * t.tempo + ENGINE.markFat * t.marking + ENGINE.stanceFat * t.stance);
+    const load = (role === 'GK' ? .105 : .335) * (ENGINE.tiredLoad + (1 - ENGINE.tiredLoad) * p.fitness / 100) * (1 + ENGINE.tempoFat * t.tempo + ENGINE.markFat * t.marking + ENGINE.stanceFat * t.stance)
+      * (!p.traits ? 1 : has(p, 'stamina') ? 1 - ENGINE.trait.stamina : 1 + ENGINE.trait.staminaRest);
     p.fitness = clamp(p.fitness - load * (p.age > 31 ? 1.09 : 1), 0, 100);
   }
   const keeper = active.find(a => a.role === 'GK');
@@ -162,20 +163,34 @@ function weighted(c, list, weight, draw = random(c)) {
 }
 const shotWeight = { GK: .014, DF: .4, MF: 1.3, FW: 3.3 };
 const passWeight = { GK: .06, DF: 1, MF: 3, FW: 2 };
-const assistedShare = .75; // Parâmetro de jogo, não uma estatística da liga.
+// Peso por vaga para cabecear (no escanteio os zagueiros sobem), cobrar falta, cobrar escanteio e marcar contra.
+const headWeight = { corner: { GK: .01, DF: 1.6, MF: .8, FW: 2.8 }, open: { GK: .002, DF: .45, MF: .9, FW: 3.2 } };
+const freeKickWeight = { GK: .01, DF: .5, MF: 2, FW: 1.5 };
+const cornerPassWeight = { GK: 0, DF: .3, MF: 3, FW: 1 };
+const ownWeight = { GK: .4, DF: 3, MF: 1, FW: .25 };
+// Todas as 14 características têm efeito (ENGINE.trait). Saves antigos e atletas da base podem não ter o campo.
+const has = (p, trait) => !!p.traits?.includes(trait);
+// Efeito de time (desarme, marcação e drible): cresce com o número de jogadores em campo com a característica, com
+// retorno decrescente (teto `cap`) e centrado em `ref`, a quantidade média nos elencos (acima ajuda, abaixo atrapalha).
+// Time sem o campo `traits` (save antigo) fica na média.
+function teamEdge(active, trait) {
+  const { cap, ref } = ENGINE.trait[trait], share = n => n / (n + ENGINE.trait.teamHalf);
+  const n = active.some(a => a.p.traits) ? active.filter(a => has(a.p, trait)).length : ref;
+  return cap * (share(n) - share(ref));
+}
 // Constantes do confronto. Toda qualidade (encaixe, preparo, moral) entra pela força efetiva `power`.
 // Exportado só para a calibração poder variar os números sem editar o arquivo.
 export const ENGINE = {
   gamma: 2.57, kneeAt: .054, kneeRate: 0, ratioMin: .3, ratioMax: 3.2, // curva da diferença ataque × defesa; além de kneeAt (log) o efeito cresce só kneeRate vezes (retornos decrescentes)
   homeChance: .275, awayChance: .238, // lances por minuto de posse, antes de ratio e ritmo
-  shooterRef: 70, shooterPow: 2, // quem chuta: shotWeight × (power / ref) ^ pow
+  shooterRef: 70, shooterPow: 1.8, // quem chuta: shotWeight × (power / ref) ^ pow
   finishSlope: .0116, finishMin: .15, finishMax: 2.4, // qualidade do chute: exp(slope × (chutador − goleiro))
-  homeGoalK: .92, awayGoalK: .98, // ajuste fino da média de gols (c.homeGoals / c.awayGoals) depois da curva
+  homeGoalK: .913, awayGoalK: .962, // ajuste fino da média de gols (c.homeGoals / c.awayGoals) depois da curva
   tacticGamma: 1.35, shareGamma: 1, // quanto a tática pesa no confronto (fora dos retornos decrescentes)
   // Tática: efeitos por passo (−1, 0, +1) de postura, marcação e ritmo.
   stanceAtk: .15, stanceDef: .075, stanceVol: .03, stanceFat: .06, counter: .08, // postura
-  markDef: .11, markMid: .045, markFat: .20, markCards: .45, // marcação
-  tempoVol: .065, tempoGamma: .25, tempoMid: .07, tempoDef: .08, tempoFat: .25, // ritmo
+  markDef: .122, markMid: .058, markFat: .20, markCards: .45, // marcação
+  tempoVol: .065, tempoGamma: .25, tempoMid: .07, tempoDef: .12, tempoFat: .25, // ritmo
   // Formações: `form` ajusta os setores; `edge[minha][deles]` multiplica os lances do meu ataque; `tilt[mandante][visitante]`
   // soma à posse do mandante (o par inverso é derivado). Ciclo: 3-5-2 domina o meio do 4-4-2, o 4-3-3 abre as pontas do
   // 3-5-2 e o 4-4-2 compacto pune o 4-3-3, que cria mais mas se expõe. Nenhuma formação é a melhor contra todas.
@@ -190,13 +205,92 @@ export const ENGINE = {
   // Cartões: chance por minuto e peso por vaga (proporção real de amarelos por posição).
   cardRate: .028, cardRole: { GK: .42, DF: .85, MF: 1, FW: .82 }, cardAgain: .2, straightRed: .012,
   noKeeper: 10, // força do goleiro quando não há nenhum em campo
-  saveBase: .29, saveSlope: .0032, saveMin: .14, saveMax: .44, // defesa quando o chute não vira gol (no alvo)
+  saveBase: .275, saveSlope: .0032, saveMin: .14, saveMax: .44, // defesa quando o chute não vira gol (no alvo)
+  // Origem do lance (fatia das finalizações; o resto é bola rolando). foulMark: quanto cada passo de marcação do
+  // adversário muda as faltas diretas e os pênaltis contra ele.
+  penaltyShare: .0122, freeKickShare: .04, cornerShare: .15, foulMark: .2,
+  assisted: { open: .78, corner: .85 }, // fatia dos lances com passe (parâmetro de jogo, não estatística da liga)
+  headCorner: .7, headOpen: .11, // chance de o lance sair de cabeça
+  headGoalK: .8, // cabeçada converte menos que o pé
+  skillFoot: .009, skillHead: .015, headPow: 2.5, // o craque do próprio time converte (e sobe) mais que os colegas
+  freeKickBase: .045, freeKickSlope: .045, freeKickPow: 4,
+  penaltyFinishing: 8, // pontos de força que a finalização vale na escolha do cobrador
+  penSave: .17, penSaveSlope: .006, penMiss: .055, penPost: .35, // penMiss: fora ou trave; penPost: fatia na trave
+  block: { open: .41, corner: .36, head: .2, freeKick: .4 }, post: .03, // fatias das finalizações que não foram gol nem defesa
+  cornerAfter: { save: .45, block: .55, post: .1, shot: .06 }, // escanteio cedido depois do lance (só estatística)
+  ownGoal: .0022, // chance de o lance virar gol contra (não conta como finalização)
+  // Efeito das características, só na situação de cada uma.
+  trait: {
+    finishing: .024, // + chance de gol com o pé e na falta direta
+    heading: .024, headingPick: 1.25, // + chance de gol de cabeça e de ser o escolhido
+    crossing: .06, // + chance de o passe dele virar cabeçada
+    assistPick: 1.28, // passe, armação (bola rolando) ou cruzamento (rolando e escanteio): escolhido como passador
+    penaltySave: .045, // + chance de defender pênalti
+    reflexes: .1, // fração dos gols (sem pênalti) que o goleiro transforma em defesa
+    teamHalf: 2, // efeitos de time: com esta quantidade de jogadores chega-se à metade do teto
+    tackling: { cap: .065, ref: 2.5 }, // − fração dos lances do adversário
+    marking: { cap: .026, ref: 2 }, // − chance de gol do adversário (bola rolando e escanteio)
+    dribbling: { cap: .55, ref: 2 }, // + fração de pênaltis e faltas diretas a favor
+    pacePick: { DF: 1.8, MF: 1.3, FW: 1.2 }, // velocidade: escolhido para finalizar com o pé, bola rolando
+    positionPick: 1.2, // posicionamento de jogador de linha: escolhido para finalizar (pé ou cabeça)
+    positioning: .26, // posicionamento do goleiro: fração dos gols de cabeça que vira defesa
+    rushingOut: .09, // saída do gol: fração dos gols com o pé (bola rolando e escanteio) que vira defesa
+    stamina: .12, // fração a menos de preparo gasto por minuto
+    staminaRest: .025, // quem não tem gasta isto a mais, para o desgaste médio dos elencos não mudar
+  },
 };
 // Retornos decrescentes: depois de kneeAt (em log), cada ponto a mais de diferença vale só kneeRate. Uma equipe muito
 // cansada ou desfalcada continua perdendo, mas não vira uma goleada garantida.
 function eased(x) {
   const a = Math.abs(x);
   return Math.sign(x) * (a <= ENGINE.kneeAt ? a : ENGINE.kneeAt + (a - ENGINE.kneeAt) * ENGINE.kneeRate);
+}
+// Cobrador de pênalti: o melhor finalizador em campo (finalização vale alguns pontos de força); goleiro não bate.
+function penaltyTaker(active) {
+  const field = active.filter(a => a.role !== 'GK' && a.p.position !== 'GK');
+  const score = a => a.power + (has(a.p, 'finishing') ? ENGINE.penaltyFinishing : 0);
+  return (field.length ? field : active).reduce((best, a) => score(a) > score(best) ? a : best);
+}
+// Quem passa, quem finaliza e se é de cabeça. Pênalti e falta direta não têm passe.
+function pickPlay(c, kind, active, { rPass, rPasser, rHead, rShooter }) {
+  const power = (a, pow) => Math.pow(a.power / ENGINE.shooterRef, pow), trait = ENGINE.trait;
+  if (kind === 'penalty') return { shooter: penaltyTaker(active), passer: null, header: false };
+  if (kind === 'freeKick') return { shooter: weighted(c, active, a => freeKickWeight[a.role] * power(a, ENGINE.freeKickPow), rShooter), passer: null, header: false };
+  const corner = kind === 'corner';
+  const playmaker = p => has(p, 'crossing') || (!corner && (has(p, 'passing') || has(p, 'playmaking')));
+  const passer = rPass < ENGINE.assisted[kind] && active.length > 1
+    ? weighted(c, active, a => (corner ? cornerPassWeight : passWeight)[a.role] * power(a, 2) * (playmaker(a.p) ? trait.assistPick : 1), rPasser) : null;
+  const header = rHead < (corner ? ENGINE.headCorner : ENGINE.headOpen) + (passer && has(passer.p, 'crossing') ? trait.crossing : 0);
+  const options = passer ? active.filter(a => a !== passer) : active;
+  const placed = a => a.role !== 'GK' && has(a.p, 'positioning') ? trait.positionPick : 1;
+  const paced = a => !corner && has(a.p, 'pace') ? trait.pacePick[a.role] ?? 1 : 1;
+  const shooter = weighted(c, options, header
+    ? a => headWeight[kind][a.role] * power(a, ENGINE.headPow) * (has(a.p, 'heading') ? trait.headingPick : 1) * placed(a)
+    : a => shotWeight[a.role] * power(a, ENGINE.shooterPow) * paced(a) * placed(a), rShooter);
+  return { shooter, passer, header };
+}
+// Texto do lance. No gol, o placar é acrescentado por quem chama.
+function narrate(result, kind, header, name, short, keeper) {
+  const penalty = kind === 'penalty', freeKick = kind === 'freeKick', after = kind === 'corner' ? ' após escanteio' : '';
+  const who = `${name} (${short})`;
+  if (result === 'goal') {
+    return `Gol ${penalty ? 'de pênalti ' : freeKick ? 'de falta ' : header ? 'de cabeça ' : ''}de ${who}${after}!`;
+  }
+  if (result === 'save') {
+    if (penalty) return `${keeper} defende o pênalti de ${who}!`;
+    return `${name} ${freeKick ? 'cobra falta' : header ? 'cabeceia' : 'finaliza'}${after} e ${keeper} defende.`;
+  }
+  if (result === 'block') {
+    if (freeKick) return `A falta cobrada por ${who} para na barreira.`;
+    return header ? `Cabeçada de ${who}${after} bloqueada.` : `Chute de ${who}${after} bloqueado.`;
+  }
+  if (result === 'post') {
+    if (penalty) return `Na trave! ${who} desperdiça o pênalti.`;
+    if (freeKick) return `Na trave! ${who} quase marca de falta.`;
+    return header ? `Na trave! Cabeçada de ${who}${after}.` : `Na trave! ${who} quase marca${after}.`;
+  }
+  if (penalty) return `${who} cobra o pênalti para fora!`;
+  return `${who} ${freeKick ? 'cobra falta' : header ? 'cabeceia' : 'finaliza'} para fora${after}.`;
 }
 function attempt(c, m, ctx, units, i) {
   const attack = units[i], defense = units[1 - i], { team } = ctx[i];
@@ -210,31 +304,75 @@ function attempt(c, m, ctx, units, i) {
   const pace = 1 + ENGINE.tempoVol * tempo + ENGINE.stanceVol * (mine.stance + theirs.stance);
   const counter = 1 + ENGINE.counter * Math.max(0, -mine.stance) * Math.max(0, theirs.stance);
   const clock = ENGINE.clock.find(([until]) => m.minute <= until)?.[1] ?? 1;
-  const chance = (i === 0 ? ENGINE.homeChance : ENGINE.awayChance) * clock * ratio * pace * counter * edgeOf(team.formation, ctx[1 - i].team.formation);
+  const chance = (i === 0 ? ENGINE.homeChance : ENGINE.awayChance) * clock * ratio * pace * counter * edgeOf(team.formation, ctx[1 - i].team.formation)
+    * (1 - teamEdge(defense.active, 'tackling'));
   if (random(c) >= chance) return;
-  const { p, s, power } = weighted(c, attack.active, a => shotWeight[a.role] * Math.pow(a.power / ENGINE.shooterRef, ENGINE.shooterPow));
+  // Todo lance consome os mesmos sorteios: ligar uma característica não desloca o gerador (comparação pareada).
+  const [rOrigin, rOwn, rPass, rPasser, rHead, rShooter, rGoal, rOutcome, rReflex, rCorner] = Array.from({ length: 10 }, () => random(c));
+  const foul = (1 + ENGINE.foulMark * (theirs.marking || 0)) * (1 + teamEdge(attack.active, 'dribbling'));
+  const penalties = ENGINE.penaltyShare * foul, freeKicks = penalties + ENGINE.freeKickShare * foul;
+  const kind = rOrigin < penalties ? 'penalty' : rOrigin < freeKicks ? 'freeKick' : rOrigin < freeKicks + ENGINE.cornerShare ? 'corner' : 'open';
+  const corners = m.corners ??= [0, 0]; // partida pausada de um save antigo
+  if (kind === 'corner') corners[i]++;
+  if ((kind === 'open' || kind === 'corner') && rOwn < ENGINE.ownGoal && defense.active.length) {
+    const { p, s } = weighted(c, defense.active, a => ownWeight[a.role], rShooter);
+    m.score[i]++; s.ownGoals = (s.ownGoals ?? 0) + 1; p.ownGoals = (p.ownGoals ?? 0) + 1;
+    event(m, 'goal', `Gol contra de ${p.name} (${ctx[1 - i].team.short})! ${m.score[0]} × ${m.score[1]}.`, team.id, p.id,
+      { scorerName: p.name, assist: null, assistName: null, own: true, ...(kind === 'corner' && { corner: true }) });
+    return;
+  }
+  const { shooter, passer, header } = pickPlay(c, kind, attack.active, { rPass, rPasser, rHead, rShooter });
+  const { p, s, power } = shooter;
   m.shots[i]++; s.shots++; p.shots++;
-  const mean = i === 0 ? c.homeGoals * ENGINE.homeGoalK : c.awayGoals * ENGINE.awayGoalK;
-  const baselineShots = 90 * (i === 0 ? .52 * ENGINE.homeChance : .48 * ENGINE.awayChance);
-  const keeperPower = defense.keeper?.power ?? ENGINE.noKeeper;
-  const finishing = clamp(Math.exp(ENGINE.finishSlope * (power - keeperPower)), ENGINE.finishMin, ENGINE.finishMax);
-  const goalChance = clamp(mean / baselineShots * Math.sqrt(ratio) * finishing, 0, .85);
-  const shotDraw = random(c);
-  if (shotDraw < goalChance) {
-    // Dentro do intervalo em que já houve gol, o sorteio ainda é uniforme.
-    // Ele identifica o passe sem consumir outro número nem mudar os lances seguintes.
-    const draw = shotDraw / goalChance;
-    const options = attack.active.filter(a => a.p.id !== p.id);
-    const passer = draw < assistedShare && options.length
-      ? weighted(c, options, a => passWeight[a.role] * (a.power + 1), draw / assistedShare).p : null;
+  const keeper = defense.keeper, keeperPower = keeper?.power ?? ENGINE.noKeeper, trait = ENGINE.trait;
+  let result = null, goalChance = 0, saveChance = 0, blockShare = 0;
+  if (kind === 'penalty') {
+    saveChance = keeper ? clamp(ENGINE.penSave + ENGINE.penSaveSlope * (keeperPower - power)
+      + (has(keeper.p, 'penalty-saving') ? trait.penaltySave : 0), .05, .4) : 0;
+    result = rGoal < saveChance ? 'save' : rGoal < saveChance + ENGINE.penMiss ? (rOutcome < ENGINE.penPost ? 'post' : 'shot') : 'goal';
+  } else {
+    if (kind === 'freeKick') {
+      goalChance = clamp(ENGINE.freeKickBase * Math.exp(ENGINE.freeKickSlope * (power - keeperPower)), .01, .2);
+      blockShare = ENGINE.block.freeKick;
+    } else {
+      const mean = i === 0 ? c.homeGoals * ENGINE.homeGoalK : c.awayGoals * ENGINE.awayGoalK;
+      const baselineShots = 90 * (i === 0 ? .52 * ENGINE.homeChance : .48 * ENGINE.awayChance);
+      const finishing = clamp(Math.exp(ENGINE.finishSlope * (power - keeperPower)), ENGINE.finishMin, ENGINE.finishMax);
+      const field = attack.active.filter(a => a.role !== 'GK');
+      const level = field.reduce((n, a) => n + a.power, 0) / (field.length || 1);
+      const skill = Math.exp((header ? ENGINE.skillHead : ENGINE.skillFoot) * (power - level));
+      goalChance = mean / baselineShots * Math.sqrt(ratio) * finishing * skill * (header ? ENGINE.headGoalK : 1);
+      blockShare = header ? ENGINE.block.head : ENGINE.block[kind];
+    }
+    if (header) goalChance += has(p, 'heading') ? trait.heading : 0;
+    else goalChance += has(p, 'finishing') ? trait.finishing : 0;
+    if (kind !== 'freeKick') goalChance -= teamEdge(defense.active, 'marking');
+    if (rGoal < clamp(goalChance, 0, .85)) {
+      // Um só sorteio (rReflex) para as três características do goleiro: as faixas se somam.
+      const stopped = !keeper ? 0 : (has(keeper.p, 'reflexes') ? trait.reflexes : 0)
+        + (header && has(keeper.p, 'positioning') ? trait.positioning : 0)
+        + (!header && kind !== 'freeKick' && has(keeper.p, 'rushing-out') ? trait.rushingOut : 0);
+      result = rReflex < stopped ? 'save' : 'goal';
+    } else {
+      saveChance = keeper ? clamp(ENGINE.saveBase + ENGINE.saveSlope * (keeperPower - power), ENGINE.saveMin, ENGINE.saveMax) : 0;
+      if (rOutcome < saveChance) result = 'save';
+      else {
+        const miss = (rOutcome - saveChance) / (1 - saveChance); // o mesmo sorteio, reescalado
+        result = miss < blockShare ? 'block' : miss < blockShare + ENGINE.post ? 'post' : 'shot';
+      }
+    }
+  }
+  if (result !== 'goal' && rCorner < ENGINE.cornerAfter[result] && kind !== 'penalty') corners[i]++;
+  const flags = { ...(kind !== 'open' && { [kind]: true }), ...(header && { header: true }) };
+  const text = narrate(result, kind, header, p.name, team.short, keeper?.p.name);
+  if (result === 'goal') {
     m.score[i]++; s.goals++; p.goals++;
-    event(m, 'goal', `Gol de ${p.name} (${team.short})! ${m.score[0]} × ${m.score[1]}.`, team.id, p.id,
-      { scorerName: p.name, assist: passer?.id ?? null, assistName: passer?.name ?? null });
-  } else if (defense.keeper && random(c) < clamp(ENGINE.saveBase + ENGINE.saveSlope * (keeperPower - power), ENGINE.saveMin, ENGINE.saveMax)) {
-    const k = defense.keeper;
-    k.s.saves++; k.p.saves++;
-    event(m, 'save', `${p.name} finaliza e ${k.p.name} defende.`, ctx[1 - i].team.id, k.p.id);
-  } else event(m, 'shot', `${p.name} (${team.short}) finaliza para fora.`, team.id, p.id);
+    event(m, 'goal', `${text} ${m.score[0]} × ${m.score[1]}.`, team.id, p.id,
+      { scorerName: p.name, assist: passer?.p.id ?? null, assistName: passer?.p.name ?? null, ...flags });
+  } else if (result === 'save') {
+    keeper.s.saves++; keeper.p.saves++;
+    event(m, 'save', text, ctx[1 - i].team.id, keeper.p.id, { shooter: p.id, ...flags });
+  } else event(m, result, text, team.id, p.id, flags);
 }
 function incidents(c, m, ctx, active) {
   if (!active.length) return;
@@ -299,7 +437,10 @@ function appearance(m, i, s, position) {
   const role = s.role ?? position, against = m.score[1 - i], diff = m.score[i] - against;
   const shutout = against === 0 && (role === 'GK' || role === 'DF') ? s.minutes : 0;
   const assists = m.events.reduce((n, e) => n + (e.type === 'goal' && e.assist === s.id ? 1 : 0), 0);
-  const merit = s.goals * 4 + assists * 1.5 + s.saves * .35 + s.shots * .20 + 1.2 * shutout / 90
+  const pens = m.events.filter(e => e.penalty && e.type !== 'goal');
+  const missed = pens.filter(e => (e.shooter ?? e.player) === s.id).length; // para fora, na trave ou defendido
+  const stopped = pens.filter(e => e.type === 'save' && e.player === s.id).length;
+  const merit = s.goals * 4 + assists * 1.5 + s.saves * .35 + stopped - missed - 1.5 * (s.ownGoals ?? 0) + s.shots * .20 + 1.2 * shutout / 90
     - s.reds * 3 - s.yellows * .45 - concededWeight[role] * concededInPitch(m, i, s)
     + s.minutes / 150 + .40 * Math.sign(diff) - 2.2 * (1 - roleFit(position, role));
   return { shutout, merit };

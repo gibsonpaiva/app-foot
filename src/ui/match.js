@@ -7,7 +7,7 @@ import { standings } from '../game/league.js';
 import { activePlayer } from '../game/squad.js';
 import { forcedSubs } from '../game/index.js';
 import { h,n,pad,club,icon,link,button,empty,heading,panel,badge,stat } from './kit.js';
-const kinds={start:'Início',goal:'Gol',save:'Defesa',shot:'Finalização',yellow:'Amarelo',red:'Vermelho',injury:'Lesão',sub:'Troca',halftime:'Intervalo',end:'Fim'};
+const kinds={start:'Início',goal:'Gol',save:'Defesa',shot:'Finalização',block:'Bloqueio',post:'Trave',yellow:'Amarelo',red:'Vermelho',injury:'Lesão',sub:'Troca',halftime:'Intervalo',end:'Fim'};
 function events(m) {
   return m.events?.length ? `<ol class="feed">${[...m.events].reverse().map(e=>`<li class="${e.type==='goal'?'gol':''}"><time>${n(e.minute)}′</time><div><span>${h(Object.hasOwn(kinds,e.type)?kinds[e.type]:'Lance')}</span><p>${h(e.text)}</p></div></li>`).join('')}</ol>` : empty('Aguardando lances','O primeiro lance aparece assim que a bola rolar.');
 }
